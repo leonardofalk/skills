@@ -25,14 +25,14 @@ explicitly out of scope; it is designed in a separate follow-up plan.
 
 ## Decisions
 
-| Question | Decision | Why |
-|---|---|---|
-| Marketplace format | Native Claude Code `.claude-plugin/marketplace.json` schema | Gets `/plugin marketplace add`, install, and update mechanics for free instead of maintaining a parallel format |
-| Hosting | Local-only, no git remote | Explicit choice for now; git history still applies, remote can be added later without restructuring |
-| First-plugin scope | Minimal Newton stub (`plugin.json` + one placeholder `SKILL.md`) | Proves the install *and* skill-invocation path is real, not just schema-valid; a manifest alone would not exercise skill loading |
-| Newton license | `"UNLICENSED"` | Private, local-only harness; revisit if hosting ever moves to public GitHub |
-| Pre-commit validation | Git-native `core.hooksPath`, not a copied/symlinked hook or a third-party hook manager | No extra dependency for one hook; the hook script is a tracked file, so there is no copy step to go stale |
-| Hook installation | Explicit `make install-hooks`, not run automatically by bare `make` | A bare `make` must not silently mutate git config as a side effect — that is a hidden action, which conflicts with explicit-error-handling and least-surprise expectations |
+| Question              | Decision                                                                               | Why                                                                                                                                                                        |
+| --------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Marketplace format    | Native Claude Code `.claude-plugin/marketplace.json` schema                            | Gets `/plugin marketplace add`, install, and update mechanics for free instead of maintaining a parallel format                                                            |
+| Hosting               | Local-only, no git remote                                                              | Explicit choice for now; git history still applies, remote can be added later without restructuring                                                                        |
+| First-plugin scope    | Minimal Newton stub (`plugin.json` + one placeholder `SKILL.md`)                       | Proves the install _and_ skill-invocation path is real, not just schema-valid; a manifest alone would not exercise skill loading                                           |
+| Newton license        | `"UNLICENSED"`                                                                         | Private, local-only harness; revisit if hosting ever moves to public GitHub                                                                                                |
+| Pre-commit validation | Git-native `core.hooksPath`, not a copied/symlinked hook or a third-party hook manager | No extra dependency for one hook; the hook script is a tracked file, so there is no copy step to go stale                                                                  |
+| Hook installation     | Explicit `make install-hooks`, not run automatically by bare `make`                    | A bare `make` must not silently mutate git config as a side effect — that is a hidden action, which conflicts with explicit-error-handling and least-surprise expectations |
 
 ## Repository Layout
 
@@ -71,7 +71,7 @@ root `marketplace.json`.
   "description": "Leonardo's personal Claude Code plugin marketplace",
   "owner": {
     "name": "Leonardo",
-    "email": "leofalk200694@gmail.com"
+    "email": "leonardo.falk@hotmail.com"
   },
   "plugins": [
     {
@@ -79,7 +79,7 @@ root `marketplace.json`.
       "description": "Planning-only skill suite, modeled on superpowers: writes plans, never executes them.",
       "author": {
         "name": "Leonardo",
-        "email": "leofalk200694@gmail.com"
+        "email": "leonardo.falk@hotmail.com"
       },
       "category": "productivity",
       "source": "./plugins/newton"
@@ -103,7 +103,7 @@ as a local relative path) confirmed against the real, installed
   "version": "0.1.0",
   "author": {
     "name": "Leonardo",
-    "email": "leofalk200694@gmail.com"
+    "email": "leonardo.falk@hotmail.com"
   },
   "license": "UNLICENSED"
 }
