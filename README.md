@@ -7,7 +7,7 @@ repository conforming to Claude Code's native
 ## One-time setup
 
 ```bash
-make install-hooks
+make install
 ```
 
 This points `core.hooksPath` at `scripts/hooks` so every commit runs

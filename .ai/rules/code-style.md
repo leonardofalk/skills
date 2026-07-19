@@ -1,0 +1,5 @@
+- Every skill must prioritize deterministic scripts/ calls referenced by the skill itself. The scripts should be written in TypeScript and executed by NodeJS with type stripping.
+- Every skill must split non deterministic content into small references/ and load dynamically if needed.
+- Every skill must have model and effort set in its metadata accordingly to their needs.
+- Every skill must have metadata set to have author and created_at, updated_at dates.
+- Every plugin metadata must be up to date with `.claude-plugin/marketplace.json` and its own `plugins/<plugin_name>/.claude-plugin/plugin.json`
