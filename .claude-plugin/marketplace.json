@@ -1,0 +1,21 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "ai-marketplace",
+  "description": "Leonardo's personal Claude Code plugin marketplace",
+  "owner": {
+    "name": "Leonardo",
+    "email": "leonardo.falk@hotmail.com"
+  },
+  "plugins": [
+    {
+      "name": "newton",
+      "description": "Planning-only skill suite, modeled on superpowers: writes plans, never executes them.",
+      "author": {
+        "name": "Leonardo",
+        "email": "leonardo.falk@hotmail.com"
+      },
+      "category": "productivity",
+      "source": "./plugins/newton"
+    }
+  ]
+}
