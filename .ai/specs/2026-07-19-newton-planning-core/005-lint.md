@@ -168,7 +168,8 @@ test('enforces size budgets: warning above warn_kb, error above fail_kb', () => 
     const t = readFileSync(join(d, '001-first.md'), 'utf8');
     writeFileSync(join(d, '001-first.md'), `${t}\n${pad(2)}\n`);
   });
-  assert.match(errorsOf(failDir)[0].message, /above the 2 KB hard limit/);
+  const failErrors = lintPlan(loadPlanDir(failDir), config).filter((f) => f.severity === 'error');
+  assert.match(failErrors[0].message, /above the 2 KB hard limit/);
 });
 
 test('flags duplicate slugs across different task numbers', () => {
