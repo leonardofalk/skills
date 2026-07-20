@@ -1,3 +1,10 @@
+---
+plan: newton-planning-core
+created: 2026-07-19
+status: approved
+tasks: 12
+---
+
 # Newton Planning Core — Design
 
 **Status:** Approved (pending final spec review)
@@ -284,11 +291,87 @@ reference shared scripts via `${CLAUDE_PLUGIN_ROOT}/scripts/`.
   measurement mechanism is investigated at build time. If per-subagent
   measurement proves impossible, the monitor ships session-level only.
 
+## Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use
+> superpowers:subagent-driven-development (recommended) or
+> superpowers:executing-plans to implement this plan task-by-task.
+> Task files `001`–`012` in this folder each carry Newton-format YAML
+> frontmatter (dogfooding) and checkbox steps.
+
+**Goal:** Build Newton's planning core — 3 skills, 6 library modules,
+4 CLIs, native context-monitor hook — inside `plugins/newton/`.
+
+**Architecture:** Zero-dependency TypeScript executed directly by Node
+v24 type stripping (plugins are copied on install with no `npm install`
+step, so no `node_modules` may be required at runtime). Pure-function
+libraries under `scripts/lib/`, thin CLI entry points under `scripts/`
+guarded by `import.meta.main`, skills as prose referencing the CLIs
+via `${CLAUDE_PLUGIN_ROOT}`.
+
+**Tech Stack:** TypeScript (erasable-syntax only — no enums, no
+namespaces, no parameter properties), `node:test` + `node:assert`,
+Node ≥ 24.
+
+### Global Constraints
+
+- Zero runtime npm dependencies; `plugins/newton/package.json` exists
+  only to pin `"type": "module"` and is never published.
+- Relative imports must use explicit `.ts` extensions (Node type
+  stripping requires them).
+- Immutability: library functions never mutate inputs; file writes
+  happen only in CLI mains.
+- Coverage gate: `make test` enforces ≥95% line and function coverage
+  over `plugins/newton/scripts/lib/**` (CLI `main()`s run in child
+  processes during tests, invisible to in-process coverage — they are
+  verified behaviorally by the CLI tests).
+- Every commit message: `<type>: <description>` (≤72 chars), body ends
+  with `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>`.
+- All SKILL.md files carry `name`, `description`, `model`, `effort`,
+  `author`, `created_at`, `updated_at` frontmatter (probe-validated
+  against `claude plugin validate --strict` on 2026-07-19).
+
+### Task Dependency Order
+
+| Task | Slug | Requires | Wave |
+| ---- | ---- | -------- | ---- |
+| 1 | yaml-frontmatter | — | 1 |
+| 2 | plan-model | 1 | 2 |
+| 3 | dag-waves | 2 | 3 |
+| 4 | config | 1 | 2 |
+| 5 | lint | 2, 3, 4 | 4 |
+| 6 | status | 2 | 4 |
+| 7 | context-monitor | 4 | 3 |
+| 8 | brainstorm-skill | 6 | 5 |
+| 9 | plan-skill | 5, 6 | 5 |
+| 10 | work-skill | 3, 5, 6 | 5 |
+| 11 | manifests-cleanup | 8, 9, 10 | 6 |
+| 12 | e2e-verification | 7, 11 | 7 |
+
+### Plan-Time Deviations from the Design (grounded 2026-07-19)
+
+- **E2E tier:** `claude plugin eval` is early-access gated on this
+  machine (`eval init` refuses to run), so eval cases cannot be
+  authored against a real schema yet. Task 12 substitutes a
+  deterministic end-to-end lifecycle test (fixture plan → lint → waves
+  → status transitions → report) plus a manual install/invocation
+  checklist. Authoring `evals/**/case.yaml` moves to the follow-ups
+  below until eval exits early access.
+- **Lint file-existence rule refined:** frontmatter `files:` entries
+  name files a task *creates or* modifies, so blanket existence checks
+  would fail on every legitimate create. Lint enforces path sanity
+  (relative, inside the repo, no `..`) and same-wave collisions;
+  existence claims about *referenced* code are the semantic verifier
+  agent's job.
+
 ## Follow-ups (outside this sub-project)
 
+- **Author `evals/**/case.yaml` E2E cases** once `claude plugin eval`
+  exits early access on this machine.
 - **Correct the global `06-plans` rule** — replace the "128–156 KB"
   task-size guidance with the `newton.yml` budget defaults (warn 16 KB,
   fail 32 KB); the current wording contradicts small-context planning.
+  *(Done 2026-07-19 — the global rule now matches.)*
 - **Sub-project B** — RFC/ADR generation consuming the overview + task
   files produced here.
 - **Sub-project C** — knowledge graph / RAG server as an MCP server in
