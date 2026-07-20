@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "newton",
-      "description": "Planning-only skill suite, modeled on superpowers: writes plans, never executes them.",
+      "description": "Planning framework: interview → fan-out plan writing → verification → delivery orchestration. Newton never writes implementation code; dispatched executors do.",
       "author": {
         "name": "Leonardo",
         "email": "leonardo.falk@hotmail.com"

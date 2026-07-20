@@ -27,10 +27,25 @@ claude plugin marketplace add /home/leonardo/projects/ai-marketplace
 claude plugin install newton
 ```
 
-Newton is currently a minimal stub: one placeholder skill
-(`planning-stub`) that proves the install and skill-invocation path
-works end-to-end. Its real skill set is designed in a separate,
-follow-up plan ("Newton Improvement Plan").
+Newton is a planning framework with three skills and a shared
+deterministic script layer:
+
+- `newton:brainstorm` — interviews you one question at a time and
+  produces an approved plan overview (`000-overview.md`) under
+  `.ai/specs/`, including per-plan lifecycle hooks and custom
+  executors.
+- `newton:plan` — fans out one writer subagent per task, verifies
+  with a deterministic lint (`scripts/lint-plan.ts`) plus per-task
+  verifier agents, and flips the plan to `ready`.
+- `newton:work` — computes dispatch waves from the task DAG, runs
+  executor subagents in parallel with `before_task`/`after_task`
+  hooks, isolates failures, commits per task, and reports once at
+  the end.
+
+Newton never writes implementation code; dispatched executors do.
+Project-level settings live in an optional `newton.yml` at the
+consuming project's root (size budgets, rewrite attempts,
+commit-per-task, context-monitor threshold).
 
 ## Adding a future plugin
 
@@ -49,3 +64,13 @@ Runs `claude plugin validate --strict` against the marketplace root and
 every plugin directory. Fails loudly and immediately on the first bad
 manifest — `set -euo pipefail` means the real `claude` exit code and
 error message reach the terminal unmodified.
+
+## Testing
+
+```bash
+make test
+```
+
+Runs Newton's unit/integration suite via `node --test` (Node ≥ 24,
+native TypeScript type stripping) with a ≥95% line/function coverage
+gate over `plugins/newton/scripts/lib/`.
