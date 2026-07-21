@@ -1,6 +1,7 @@
 import { loadPlanDir, PlanValidationError } from './lib/plan.ts';
 import { loadConfig, ConfigError } from './lib/config.ts';
 import { lintPlan } from './lib/lint.ts';
+import { checkPrerequisites } from './lib/prerequisites.ts';
 
 const USAGE = 'usage: lint-plan.ts <plan-dir> [--root <project-root>]\n';
 
@@ -27,7 +28,7 @@ export function main(argv: string[]): number {
   }
   try {
     const plan = loadPlanDir(dir);
-    const findings = lintPlan(plan, loadConfig(root));
+    const findings = [...lintPlan(plan, loadConfig(root)), ...checkPrerequisites(plan, root)];
     for (const f of findings) process.stdout.write(`${f.severity}: ${f.file}: ${f.message}\n`);
     const errors = findings.filter((f) => f.severity === 'error').length;
     if (errors > 0) {

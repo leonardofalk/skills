@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, writeFileSync, readFileSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadPlanDir } from '../scripts/lib/plan.ts';
@@ -126,5 +126,77 @@ test('CLI honors --root for newton.yml budgets', () => {
     assert.fail('should have exited 1');
   } catch (e) {
     assert.match((e as { stdout: string }).stdout, /above the 1 KB hard limit/);
+  }
+});
+
+function buildRootWithPrereq(prereqStatus: string): { root: string; dependentDir: string } {
+  const root = mkdtempSync(join(tmpdir(), 'newton-prereq-root-'));
+  const specs = join(root, '.ai', 'specs');
+  mkdirSync(specs, { recursive: true });
+
+  const prereqDir = join(specs, '2026-01-01-prereq-plan');
+  mkdirSync(prereqDir, { recursive: true });
+  writeFileSync(join(prereqDir, '000-overview.md'),
+    `---\nplan: prereq-plan\ncreated: 2026-01-01\nstatus: ${prereqStatus}\ntasks: 1\n---\n# Prereq\n`);
+
+  const dependentDir = join(specs, '2026-01-02-dependent-plan');
+  mkdirSync(dependentDir, { recursive: true });
+  writeFileSync(join(dependentDir, '000-overview.md'),
+    '---\nplan: dependent-plan\ncreated: 2026-01-02\nstatus: draft\ntasks: 1\nprerequisites:\n  - 2026-01-01-prereq-plan\n---\n# Dependent\n');
+  writeFileSync(join(dependentDir, '001-only.md'),
+    '---\ntask: 1\nslug: only\nrequires: []\nstatus: pending\nfiles:\n  - out.ts\n---\n# T1\n');
+
+  return { root, dependentDir };
+}
+
+test('CLI passes when a declared prerequisite is done', () => {
+  const { root, dependentDir } = buildRootWithPrereq('done');
+  const out = execFileSync(process.execPath, [CLI, dependentDir, '--root', root], { encoding: 'utf8' });
+  assert.match(out, /plan lint: OK/);
+});
+
+test('CLI fails loudly when a declared prerequisite is not done', () => {
+  const { root, dependentDir } = buildRootWithPrereq('in_progress');
+  try {
+    execFileSync(process.execPath, [CLI, dependentDir, '--root', root], { encoding: 'utf8', stdio: 'pipe' });
+    assert.fail('should have exited 1');
+  } catch (e) {
+    const err = e as { status: number; stdout: string };
+    assert.equal(err.status, 1);
+    assert.match(err.stdout, /prerequisite "2026-01-01-prereq-plan" \(plan: prereq-plan\) is not done yet \(status: in_progress\)/);
+  }
+});
+
+test('CLI fails loudly when a declared prerequisite directory does not exist', () => {
+  const root = mkdtempSync(join(tmpdir(), 'newton-prereq-root-'));
+  mkdirSync(join(root, '.ai', 'specs'), { recursive: true });
+  const dependentDir = join(root, '.ai', 'specs', '2026-01-02-dependent-plan');
+  mkdirSync(dependentDir, { recursive: true });
+  writeFileSync(join(dependentDir, '000-overview.md'),
+    '---\nplan: dependent-plan\ncreated: 2026-01-02\nstatus: draft\ntasks: 1\nprerequisites:\n  - 2026-01-01-nonexistent\n---\n# Dependent\n');
+  writeFileSync(join(dependentDir, '001-only.md'),
+    '---\ntask: 1\nslug: only\nrequires: []\nstatus: pending\nfiles:\n  - out.ts\n---\n# T1\n');
+  try {
+    execFileSync(process.execPath, [CLI, dependentDir, '--root', root], { encoding: 'utf8', stdio: 'pipe' });
+    assert.fail('should have exited 1');
+  } catch (e) {
+    const err = e as { status: number; stdout: string };
+    assert.equal(err.status, 1);
+    assert.match(err.stdout, /prerequisite "2026-01-01-nonexistent" could not be loaded/);
+  }
+});
+
+test('CLI reports both a lint finding and a prerequisite finding together when both are broken', () => {
+  const { root, dependentDir } = buildRootWithPrereq('ready');
+  const t1 = readFileSync(join(dependentDir, '001-only.md'), 'utf8');
+  writeFileSync(join(dependentDir, '001-only.md'), `${t1}\nTODO: fill in\n`);
+  try {
+    execFileSync(process.execPath, [CLI, dependentDir, '--root', root], { encoding: 'utf8', stdio: 'pipe' });
+    assert.fail('should have exited 1');
+  } catch (e) {
+    const err = e as { status: number; stdout: string };
+    assert.equal(err.status, 1);
+    assert.match(err.stdout, /placeholder "TODO"/);
+    assert.match(err.stdout, /prerequisite "2026-01-01-prereq-plan".*is not done yet \(status: ready\)/);
   }
 });
