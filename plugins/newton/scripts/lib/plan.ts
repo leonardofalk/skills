@@ -35,7 +35,7 @@ const KEBAB = /^[a-z][a-z0-9-]*$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const HOOK_USES = /^(skill|script):.+$/;
 const TASK_KEYS = ['task', 'slug', 'requires', 'status', 'model', 'effort', 'agent', 'skills', 'files'];
-const OVERVIEW_KEYS = ['plan', 'created', 'status', 'tasks', 'hooks'];
+const OVERVIEW_KEYS = ['plan', 'created', 'status', 'tasks', 'hooks', 'prerequisites'];
 
 function isPositiveInt(v: YamlValue | undefined): v is number {
   return typeof v === 'number' && Number.isInteger(v) && v > 0;
@@ -185,6 +185,17 @@ export function parseOverviewFrontmatter(data: YamlMap, file: string): OverviewF
   }
   if (!isPositiveInt(data.tasks)) issues.add('"tasks" must be a positive integer');
   const hooks = parseHooks(data.hooks, issues);
+  const prerequisites: string[] = [];
+  if (data.prerequisites !== undefined) {
+    if (!Array.isArray(data.prerequisites)) {
+      issues.add('"prerequisites" must be an array of plan-directory names');
+    } else {
+      for (const p of data.prerequisites) {
+        if (typeof p === 'string' && p.length > 0) prerequisites.push(p);
+        else issues.add(`"prerequisites" entries must be non-empty strings, got ${JSON.stringify(p)}`);
+      }
+    }
+  }
   issues.throwIfAny();
   return {
     plan: data.plan as string,
@@ -192,6 +203,7 @@ export function parseOverviewFrontmatter(data: YamlMap, file: string): OverviewF
     status: data.status as PlanStatus,
     tasks: data.tasks as number,
     hooks,
+    prerequisites,
   };
 }
 

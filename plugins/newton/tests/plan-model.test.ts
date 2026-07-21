@@ -77,6 +77,34 @@ test('parseOverviewFrontmatter rejects bad hooks shapes', () => {
   }
 });
 
+test('parseOverviewFrontmatter defaults prerequisites to an empty array', () => {
+  const ov = parseOverviewFrontmatter({ plan: 'p', created: '2026-07-19', status: 'draft', tasks: 1 }, 'o.md');
+  assert.deepEqual(ov.prerequisites, []);
+});
+
+test('parseOverviewFrontmatter accepts a list of prerequisite plan directories', () => {
+  const ov = parseOverviewFrontmatter({
+    plan: 'p', created: '2026-07-19', status: 'draft', tasks: 1,
+    prerequisites: ['2026-07-19-newton-planning-core', '2026-07-20-newton-knowledge-server'],
+  }, 'o.md');
+  assert.deepEqual(ov.prerequisites, ['2026-07-19-newton-planning-core', '2026-07-20-newton-knowledge-server']);
+});
+
+test('parseOverviewFrontmatter rejects a non-array or empty-string prerequisites entry', () => {
+  assert.throws(
+    () => parseOverviewFrontmatter(
+      { plan: 'p', created: '2026-07-19', status: 'draft', tasks: 1, prerequisites: 'nope' }, 'o.md',
+    ),
+    PlanValidationError,
+  );
+  assert.throws(
+    () => parseOverviewFrontmatter(
+      { plan: 'p', created: '2026-07-19', status: 'draft', tasks: 1, prerequisites: [''] }, 'o.md',
+    ),
+    PlanValidationError,
+  );
+});
+
 function writePlanDir(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'newton-plan-'));
   mkdirSync(dir, { recursive: true });

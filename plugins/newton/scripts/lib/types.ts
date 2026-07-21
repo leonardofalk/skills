@@ -13,6 +13,7 @@ export interface TaskFrontmatter {
 }
 export interface OverviewFrontmatter {
   plan: string; created: string; status: PlanStatus; tasks: number; hooks: PhaseHooks;
+  prerequisites: string[];
 }
 export interface PlanTask {
   file: string; content: string; body: string; sizeBytes: number; frontmatter: TaskFrontmatter;
