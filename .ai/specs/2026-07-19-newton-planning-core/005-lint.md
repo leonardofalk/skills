@@ -2,7 +2,7 @@
 task: 5
 slug: lint
 requires: [2, 3, 4]
-status: pending
+status: done
 model: sonnet
 effort: high
 files:

@@ -2,7 +2,7 @@
 task: 11
 slug: manifests-cleanup
 requires: [8, 9, 10]
-status: pending
+status: done
 model: sonnet
 effort: medium
 files:

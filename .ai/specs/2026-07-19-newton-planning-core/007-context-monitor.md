@@ -2,7 +2,7 @@
 task: 7
 slug: context-monitor
 requires: [4]
-status: pending
+status: done
 model: sonnet
 effort: medium
 files:

@@ -2,7 +2,7 @@
 task: 1
 slug: yaml-frontmatter
 requires: []
-status: pending
+status: done
 model: sonnet
 effort: high
 files:

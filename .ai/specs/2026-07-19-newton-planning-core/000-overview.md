@@ -1,7 +1,7 @@
 ---
 plan: newton-planning-core
 created: 2026-07-19
-status: approved
+status: done
 tasks: 12
 ---
 

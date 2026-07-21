@@ -2,7 +2,7 @@
 task: 3
 slug: dag-waves
 requires: [2]
-status: pending
+status: done
 model: sonnet
 effort: high
 files:

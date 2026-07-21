@@ -3,6 +3,8 @@ plan: newton-knowledge-server
 created: 2026-07-20
 status: approved
 tasks: 12
+prerequisites:
+  - 2026-07-19-newton-planning-core
 ---
 
 # Newton Knowledge Server — Design
@@ -77,6 +79,12 @@ throughout tasks 1, 5, and 9. A's own task 11 (manifests-cleanup) had
 also already run, which is why this plan's task 11 edits `plugin.json`
 and `marketplace.json` in place against their real current content
 instead of a hypothetical starting point.
+
+**Machine-enforced as of 2026-07-20:** this dependency is now also a
+real `prerequisites:` frontmatter entry (see this file's frontmatter
+above), checked by `lint-plan.ts` — the plan
+`newton-cross-plan-prerequisites` implements the gate this paragraph
+used to only describe in prose.
 
 ## Decisions
 

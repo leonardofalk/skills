@@ -2,7 +2,7 @@
 task: 12
 slug: e2e-verification
 requires: [7, 11]
-status: pending
+status: done
 model: sonnet
 effort: medium
 files:

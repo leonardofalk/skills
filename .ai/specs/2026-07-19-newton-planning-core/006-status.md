@@ -2,7 +2,7 @@
 task: 6
 slug: status
 requires: [2]
-status: pending
+status: done
 model: sonnet
 effort: medium
 files:

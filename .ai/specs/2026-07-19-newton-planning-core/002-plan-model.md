@@ -2,7 +2,7 @@
 task: 2
 slug: plan-model
 requires: [1]
-status: pending
+status: done
 model: sonnet
 effort: high
 files:

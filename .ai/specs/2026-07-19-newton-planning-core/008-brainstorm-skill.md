@@ -2,7 +2,7 @@
 task: 8
 slug: brainstorm-skill
 requires: [6]
-status: pending
+status: done
 model: sonnet
 effort: high
 files:
