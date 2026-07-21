@@ -1,7 +1,7 @@
 {
   "name": "newton",
-  "description": "Planning framework: interview → fan-out plan writing → verification → delivery orchestration. Newton never writes implementation code; dispatched executors do.",
-  "version": "0.2.0",
+  "description": "Planning framework: interview → fan-out plan writing → verification → delivery orchestration. Newton never writes implementation code; dispatched executors do. Includes a knowledge-retrieval MCP server (newton-knowledge) grounding brainstorm/plan in indexed repo code, docs, and prior plans.",
+  "version": "0.3.0",
   "author": {
     "name": "Leonardo",
     "email": "leonardo.falk@hotmail.com"

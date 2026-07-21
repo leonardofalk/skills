@@ -47,6 +47,34 @@ Project-level settings live in an optional `newton.yml` at the
 consuming project's root (size budgets, rewrite attempts,
 commit-per-task, context-monitor threshold).
 
+## Knowledge retrieval (newton-knowledge)
+
+Newton ships an MCP server, `newton-knowledge`, indexing this repo's
+code, docs, and `.ai/specs` plans into hybrid full-text + knowledge-
+graph search (`search`, `get_entity`, `traverse`, `reindex`,
+`status`). Claude Code sessions with the Newton plugin installed get
+it automatically via `plugins/newton/.mcp.json`.
+
+**It is not Newton-exclusive.** Any MCP-capable AI coding tool — a
+Codex session, a different Claude Code project, a custom agent
+harness — can attach to the same process independently:
+
+```json
+{
+  "mcpServers": {
+    "newton-knowledge": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--no-warnings", "/absolute/path/to/plugins/newton/scripts/mcp-server.ts"]
+    }
+  }
+}
+```
+
+Works with or without the rest of Newton: a repo with no `.ai/specs`
+plans still gets full BM25 search over indexed files, just no
+`plan:`/`task:` graph nodes.
+
 ## Adding a future plugin
 
 1. Create a new `plugins/<name>/` directory with its own

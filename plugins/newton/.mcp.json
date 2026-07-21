@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "newton-knowledge": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--no-warnings", "${CLAUDE_PLUGIN_ROOT}/scripts/mcp-server.ts"]
+    }
+  }
+}
