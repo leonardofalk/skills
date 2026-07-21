@@ -50,12 +50,20 @@ skill's directory.**
    - custom executors: tasks that should run with the user's own
      `agent:` or required `skills:`;
    - per-task `model:`/`effort:` hints (the cost lever).
+   - **prerequisite plans**: does this plan depend on another plan
+     being fully `done` before `newton:work` can deliver it? List
+     `.ai/specs/*/` directories as a picker rather than asking the
+     user to recall exact folder names. Record each as an exact
+     folder name in `prerequisites:` — never the `plan:` slug, which
+     isn't guaranteed unique. This only gates `newton:work`'s entry,
+     never `newton:plan`.
 5. **Present the design in sections** scaled to complexity, asking
    after each section whether it is right. Revise until approved.
 6. **Write the overview** to
    `.ai/specs/YYYY-MM-DD-<plan-slug>/000-overview.md` (creation date,
    kebab-case slug). Frontmatter: `plan`, `created`, `status: draft`,
-   `tasks: <N>`, and `hooks:` when any were captured. Body: goal,
+   `tasks: <N>`, `hooks:` when any were captured, and
+   `prerequisites:` when any were captured. Body: goal,
    non-goals, decisions table with rationale, architecture (mermaid,
    C4-first), and a task dependency-order table (number, slug,
    requires, files touched). No executable steps — the overview is

@@ -26,7 +26,8 @@ parent is decided. Typical order:
 2. Entry state: what exists today (files, prior specs, constraints)?
 3. Format/contract decisions that everything else consumes.
 4. Behavior per phase, including failure policy.
-5. Customization: hooks, custom executors, model/effort hints.
+5. Customization: hooks, custom executors, model/effort hints,
+   prerequisite plans.
 6. Testing and verification strategy.
 
 ## 5 W's before 2 H's
@@ -53,3 +54,14 @@ verified by reading it, never by memory.
 - "Any task that must run with your own agent or skills?"
 - For each hook: does failure block the phase (default) or is it
   advisory (`continue_on_error: true`)?
+
+## Prerequisite capture questions
+
+- "Does this plan depend on another plan being fully finished first?"
+  List `.ai/specs/*/` for the user to pick from rather than asking
+  them to recall a folder name.
+- Record the exact folder name, not the plan slug — folder names are
+  unique by construction (the filesystem enforces it), slugs are not.
+- This only gates `newton:work`'s entry, never `newton:plan` —
+  authoring a dependent plan's tasks doesn't require its prerequisite
+  to be finished yet.
