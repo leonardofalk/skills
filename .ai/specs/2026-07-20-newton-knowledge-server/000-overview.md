@@ -18,12 +18,18 @@ built; B: RFC/ADR generation; D: visual UI — each its own cycle)
 Ship an MCP server, `newton-knowledge`, living inside the Newton
 plugin, that indexes this repository's code, docs, and `.ai/specs`
 plans into a hybrid full-text + knowledge-graph store, and exposes
-that as MCP tools. Its consumers are Newton's own lifecycle skills:
-`newton:brainstorm` (research phase — ground the interview in what
-already exists) and `newton:plan` (writer/verifier subagents — cite
-real files and prior decisions instead of inventing them). This closes
-sub-project A's Non-Goal C: "Knowledge graph / RAG server... C will be
-designed as an MCP server inside the Newton plugin."
+that as MCP tools. **Its consumer is any LLM-based coding agent that
+speaks MCP** — Claude Code, Codex, or anything else — not just Newton.
+MCP servers are consumer-agnostic by construction: `newton-knowledge`
+is a standalone stdio JSON-RPC process, reachable by any MCP client
+that points its own config at `plugins/newton/scripts/mcp-server.ts`,
+with or without the rest of Newton installed. Newton's own
+`newton:brainstorm` (research phase) and `newton:plan` (writer/
+verifier grounding) are simply the *first* integration, wired up
+because they already exist and stand to gain the most immediately —
+not the boundary of who this serves. This closes sub-project A's
+Non-Goal C: "Knowledge graph / RAG server... C will be designed as an
+MCP server inside the Newton plugin."
 
 ## Non-Goals
 
@@ -77,10 +83,10 @@ instead of a hypothetical starting point.
 | # | Question | Decision | Why |
 | - | -------- | -------- | --- |
 | 1 | Retrieval engine | Hybrid: `node:sqlite` FTS5 (BM25) full-text + relational knowledge-graph tables, both in one SQLite file | Zero npm deps (verified: Node v24.10.0 runs FTS5 virtual tables with no flags); offline; deterministic. Embeddings need an external API and would break the plugin's no-npm-install-at-runtime constraint |
-| 2 | Consumers | Newton lifecycle only — `newton:brainstorm` research phase, `newton:plan` writer/verifier grounding | Matches sub-project A's Non-Goal C exactly; the tool surface (search/get_entity/traverse/reindex/status) is generic, not one tool per consumer, so other agents can adopt it later without a redesign |
+| 2 | Consumers | Any MCP-capable AI coding agent (Claude Code, Codex, etc.); Newton's `newton:brainstorm`/`newton:plan` are the first integration, not the scope boundary | The server is a standalone stdio process — nothing about it is Newton-exclusive. Corrected mid-plan: the original framing narrowed this to Newton's own skills, which undersold what "MCP server for augmented retrieval" already gives for free |
 | 3 | Corpus | Whole repo tree (code + docs) plus `.ai/specs/**` plans, parsed structurally | User-selected. claude-mem and global `~/.claude` are explicitly excluded (Non-Goals) — different trust boundaries and lifetimes |
 | 4 | MCP transport | Hand-rolled newline-delimited JSON-RPC 2.0 over stdio — no `@modelcontextprotocol/sdk` | Sub-project A's zero-runtime-dependency constraint applies to the whole plugin (plugins are copied on install, no `npm install` step). The subset needed — `initialize`, `tools/list`, `tools/call` — is small and fully unit-testable in-process |
-| 5 | MCP capability surface | Tools only. No resources, no prompts capabilities | YAGNI — Newton's consumers need query and traversal, not a resource browser |
+| 5 | MCP capability surface | Tools only. No resources, no prompts capabilities | YAGNI — every consumer identified so far (Newton's skills, a Codex/Claude session doing ad hoc retrieval) needs query and traversal, not a resource browser |
 | 6 | Graph entities & relations (v1) | Three entity kinds: `file`, `plan`, `task`. Three relation kinds: `has_task`, `requires`, `touches` | These are exactly what frontmatter and directory layout already state. A plan's Decisions table (prose) stays full-text searchable but is not promoted to graph nodes in v1 — that needs markdown-table parsing, deferred as a follow-up |
 | 7 | Cross-plan dependency on sub-project A | Documented as prose (this Prerequisites section), not encoded in task frontmatter `requires:` | Sub-project A's own schema defines `requires` as `number[]` scoped to task numbers *within one plan directory* (verified in `002-plan-model.md`). Extending it to cross-plan references would mean changing A's already-written, unimplemented-but-approved schema — out of scope for C |
 | 8 | Chunking strategy | Fixed-line window (default 60 lines, 10-line overlap), language-agnostic | An AST- or heading-aware chunker is real complexity and, for code, a new dependency surface (a TS parser). Fixed-window chunking is deterministic, zero-dep, and sufficient for BM25 recall in a personal repo; revisit only if search quality proves inadequate |
@@ -135,6 +141,35 @@ file isn't itself indexed (e.g. a task's `files:` entry that doesn't
 exist yet) still resolves — `get_entity` returns `found: false` for
 that id rather than erroring, so `traverse` results stay honest about
 what is and isn't real yet.
+
+### Using it outside Claude Code / Newton
+
+`plugins/newton/.mcp.json` (task 11) is how Claude Code auto-registers
+the server *for sessions with the Newton plugin installed* — that is
+a Claude Code plugin-loading mechanism, not a property of the server
+itself. Any other MCP-capable tool (a Codex session, a different
+Claude Code project without Newton, a custom agent harness) attaches
+to the exact same process by pointing its own MCP config at the same
+command, independent of Newton:
+
+```json
+{
+  "mcpServers": {
+    "newton-knowledge": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--no-warnings", "/absolute/path/to/plugins/newton/scripts/mcp-server.ts"]
+    }
+  }
+}
+```
+
+The server reads `newton.yml` and `.ai/specs/**` if present (richer
+graph) but works with neither — a repo with no Newton plans at all
+still gets full BM25 search over `file:` entities, just no `plan:`/
+`task:` graph nodes. Task 11 adds a short README section spelling this
+out, since "any AI tool that works as an LLM" is the actual target
+audience, not a hypothetical extension.
 
 ## Plan Format & Schemas
 

@@ -10,6 +10,7 @@ files:
   - plugins/newton/.claude-plugin/plugin.json
   - .claude-plugin/marketplace.json
   - .gitignore
+  - README.md
 ---
 
 # Task Eleven — plugin manifests and gitignore
@@ -126,7 +127,42 @@ CLAUDE.local.md
 /plugins/newton/.newton/
 ```
 
-- [ ] **Step 5: Verify the manifests still validate**
+- [ ] **Step 5: Add a README section — this server is not Newton-exclusive**
+
+Insert a new subsection into `README.md` right after `## Installing
+Newton` (before `## Adding a future plugin`):
+
+```markdown
+## Knowledge retrieval (newton-knowledge)
+
+Newton ships an MCP server, `newton-knowledge`, indexing this repo's
+code, docs, and `.ai/specs` plans into hybrid full-text + knowledge-
+graph search (`search`, `get_entity`, `traverse`, `reindex`,
+`status`). Claude Code sessions with the Newton plugin installed get
+it automatically via `plugins/newton/.mcp.json`.
+
+**It is not Newton-exclusive.** Any MCP-capable AI coding tool — a
+Codex session, a different Claude Code project, a custom agent
+harness — can attach to the same process independently:
+
+\`\`\`json
+{
+  "mcpServers": {
+    "newton-knowledge": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--no-warnings", "/absolute/path/to/plugins/newton/scripts/mcp-server.ts"]
+    }
+  }
+}
+\`\`\`
+
+Works with or without the rest of Newton: a repo with no `.ai/specs`
+plans still gets full BM25 search over indexed files, just no
+`plan:`/`task:` graph nodes.
+```
+
+- [ ] **Step 6: Verify the manifests still validate**
 
 Run: `make validate`
 Expected: `✔ Validation passed` for both the marketplace root and the
@@ -134,16 +170,17 @@ Expected: `✔ Validation passed` for both the marketplace root and the
 `claude plugin validate --strict` accepts a plugin directory
 containing a `.mcp.json` alongside `plugin.json`.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 7: Commit**
 
 ```bash
-git add plugins/newton/.mcp.json plugins/newton/.claude-plugin/plugin.json .claude-plugin/marketplace.json .gitignore
+git add plugins/newton/.mcp.json plugins/newton/.claude-plugin/plugin.json .claude-plugin/marketplace.json .gitignore README.md
 git commit -m "$(cat <<'EOF'
 feat: register the newton-knowledge MCP server in plugin manifests
 
 .mcp.json wires the stdio server; plugin.json and marketplace.json
 descriptions gain a retrieval clause, version bumped; the generated
-.newton/ index directory is gitignored.
+.newton/ index directory is gitignored; README documents standalone
+use by any MCP-capable AI tool, not just Newton.
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>
 EOF
