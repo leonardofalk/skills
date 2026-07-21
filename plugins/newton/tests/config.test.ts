@@ -11,8 +11,16 @@ test('defaultConfig returns the documented defaults as a fresh object', () => {
     plan: { task_size: { warn_kb: 16, fail_kb: 32 }, rewrite_attempts: 2 },
     work: { commit_per_task: true },
     context_monitor: { warn_at: 0.5 },
+    knowledge: {
+      roots: ['.'],
+      exclude_dirs: ['node_modules', '.git', '.newton', 'dist', 'build'],
+      chunk_lines: 60,
+      chunk_overlap: 10,
+      default_top_k: 8,
+    },
   });
   assert.notEqual(a, defaultConfig()); // no shared mutable singleton
+  assert.notEqual(a.knowledge.exclude_dirs, defaultConfig().knowledge.exclude_dirs);
 });
 
 test('loadConfig falls back to defaults when newton.yml is absent', () => {
@@ -27,6 +35,7 @@ test('loadConfig merges a partial file over defaults', () => {
   assert.equal(cfg.plan.task_size.warn_kb, 8);
   assert.equal(cfg.plan.task_size.fail_kb, 32); // untouched default
   assert.equal(cfg.work.commit_per_task, true);
+  assert.deepEqual(cfg.knowledge, defaultConfig().knowledge); // untouched section
 });
 
 test('mergeConfig accepts a full valid map', () => {
@@ -34,10 +43,31 @@ test('mergeConfig accepts a full valid map', () => {
     plan: { task_size: { warn_kb: 4, fail_kb: 8 }, rewrite_attempts: 1 },
     work: { commit_per_task: false },
     context_monitor: { warn_at: 0.8 },
+    knowledge: {
+      roots: ['.', 'docs'],
+      exclude_dirs: ['node_modules'],
+      chunk_lines: 40,
+      chunk_overlap: 5,
+      default_top_k: 12,
+    },
   });
   assert.equal(cfg.plan.rewrite_attempts, 1);
   assert.equal(cfg.work.commit_per_task, false);
   assert.equal(cfg.context_monitor.warn_at, 0.8);
+  assert.deepEqual(cfg.knowledge, {
+    roots: ['.', 'docs'],
+    exclude_dirs: ['node_modules'],
+    chunk_lines: 40,
+    chunk_overlap: 5,
+    default_top_k: 12,
+  });
+});
+
+test('mergeConfig merges a partial knowledge section over defaults', () => {
+  const cfg = mergeConfig({ knowledge: { chunk_lines: 100 } });
+  assert.equal(cfg.knowledge.chunk_lines, 100);
+  assert.equal(cfg.knowledge.chunk_overlap, 10); // untouched default
+  assert.deepEqual(cfg.knowledge.roots, ['.']);
 });
 
 const badCases: Array<[string, object, RegExp]> = [
@@ -51,6 +81,14 @@ const badCases: Array<[string, object, RegExp]> = [
   ['warn_at zero', { context_monitor: { warn_at: 0 } }, /warn_at must be a number in \(0, 1\]/],
   ['warn_at above one', { context_monitor: { warn_at: 1.5 } }, /warn_at must be a number in \(0, 1\]/],
   ['non-map section', { work: 3 }, /work must be a map/],
+  ['unknown knowledge key', { knowledge: { wat: 1 } }, /knowledge: unknown key "wat"/],
+  ['non-map knowledge', { knowledge: 3 }, /knowledge must be a map/],
+  ['roots not array', { knowledge: { roots: 'x' } }, /knowledge\.roots must be an array of strings/],
+  ['roots empty', { knowledge: { roots: [] } }, /knowledge\.roots must not be empty/],
+  ['exclude_dirs entry not string', { knowledge: { exclude_dirs: [1] } }, /knowledge\.exclude_dirs entries must be strings/],
+  ['chunk_lines not positive integer', { knowledge: { chunk_lines: 0 } }, /knowledge\.chunk_lines must be a positive integer/],
+  ['chunk_overlap not less than chunk_lines', { knowledge: { chunk_lines: 10, chunk_overlap: 10 } }, /chunk_overlap \(10\) must be less than knowledge\.chunk_lines \(10\)/],
+  ['default_top_k not positive integer', { knowledge: { default_top_k: -1 } }, /knowledge\.default_top_k must be a positive integer/],
 ];
 for (const [name, data, re] of badCases) {
   test(`mergeConfig rejects ${name}`, () => {
