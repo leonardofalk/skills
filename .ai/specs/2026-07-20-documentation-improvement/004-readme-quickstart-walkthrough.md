@@ -2,7 +2,7 @@
 task: 4
 slug: readme-quickstart-walkthrough
 requires: [3]
-status: pending
+status: done
 model: sonnet
 effort: medium
 files:
