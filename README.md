@@ -183,7 +183,7 @@ approve one at a time, then writes:
 ```
 
 with `status: draft`. On your explicit approval of the written file,
-it flips to `status: approved` via `plan-status.ts` and tells you the
+it flips to `status: approved` via `plugins/newton/scripts/plan-status.ts` and tells you the
 plan is ready for `newton:plan`.
 
 **2. Plan**
@@ -217,7 +217,7 @@ reporting the task table — number, slug, requires, wave.
 
 Newton re-lints the plan, checks the working tree is clean, flips the
 overview to `in_progress`, then repeatedly asks
-`scripts/plan-waves.ts --next` for the next dispatchable task
+`plugins/newton/scripts/plan-waves.ts --next` for the next dispatchable task
 numbers. Tasks in the same wave with no dependency between them run
 in parallel; each dispatches one executor subagent, with
 `before_task`/`after_task` hooks running around it. A task that fails
@@ -300,8 +300,11 @@ relative to the project root — created automatically, along with the
 `.newton/` directory, the first time the server opens it. Nothing
 indexed by `newton-knowledge` (file contents, plan/task text, entity
 and relation data) leaves the machine: the server only speaks MCP
-over stdio to whichever client launched it, and none of `store.ts`,
-`indexer.ts`, `search.ts`, or `graph.ts` makes an outbound network
+over stdio to whichever client launched it, and none of
+`plugins/newton/scripts/lib/store.ts`,
+`plugins/newton/scripts/lib/indexer.ts`,
+`plugins/newton/scripts/lib/search.ts`, or
+`plugins/newton/scripts/lib/graph.ts` makes an outbound network
 call.
 
 Reindexing is incremental but **not automatic**. Starting the server
