@@ -2,11 +2,11 @@
 task: 6
 slug: e2e-verification
 requires: [5]
-status: pending
+status: done
 model: sonnet
 effort: medium
 files:
-  - .ai/specs/2026-07-20-documentation-improvement/006-verification-report.md
+  - .ai/specs/2026-07-20-documentation-improvement/verification-report-006.md
 ---
 
 # Task Sixth — End-to-End Verification
@@ -25,10 +25,15 @@ Read `000-overview.md` first.
 
 **Produces:** This task's sole deliverable is a **verification report
 file written to this plan's own directory**:
-`.ai/specs/2026-07-20-documentation-improvement/006-verification-report.md`.
+`.ai/specs/2026-07-20-documentation-improvement/verification-report-006.md`.
 That path is the sole entry in this task's `files:` frontmatter above
 — this task writes (or overwrites) that one plan artifact and no
-other tracked project file. The report records, for this run: the
+other tracked project file. The filename deliberately does not match
+Newton's task-file glob (`^\d{3}-[a-z][a-z0-9-]*\.md$` in
+`plugins/newton/scripts/lib/plan.ts`), which a first execution attempt
+discovered the hard way: `006-verification-report.md` was picked up by
+`loadPlanDir` as a supposed task file and rejected for missing a
+`files:` field of its own. The report records, for this run: the
 exact command executed and its exit code (Step 1), the checklist of
 factual claims verified against the repo with per-item pass/fail
 (Step 2), and a final overall PASS/FAIL verdict (Step 3). If any
@@ -121,7 +126,7 @@ report records a FAIL.
 
 - [ ] **Step 3: Report the verification outcome.**
 
-  Write (or overwrite) `.ai/specs/2026-07-20-documentation-improvement/006-verification-report.md`
+  Write (or overwrite) `.ai/specs/2026-07-20-documentation-improvement/verification-report-006.md`
   containing the Step 1 and Step 2 sections produced above plus a
   final `## Verdict` section stating `PASS` only if Step 1 exited 0
   and every Step 2 bullet passed, otherwise `FAIL` with the specific
