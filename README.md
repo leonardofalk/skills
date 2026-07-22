@@ -4,6 +4,65 @@ Leonardo's personal Claude Code plugin marketplace: a local-only git
 repository conforming to Claude Code's native
 `.claude-plugin/marketplace.json` schema.
 
+## Requirements
+
+- **Node ≥ 24.** Newton's scripts (`plugins/newton/scripts/`) are
+  zero-dependency TypeScript, executed directly — `node --test
+  plugins/newton/tests/*.test.ts` (see `Makefile`) and `node
+  --no-warnings <file>.ts` (see `plugins/newton/.mcp.json`) — with
+  no build step and no transpiler, relying on Node's native
+  TypeScript type stripping. This repo has no root `package.json`
+  and no `.nvmrc`; `plugins/newton/package.json` sets only `name`,
+  `private`, and `type: module`, with no `engines` field. The Node
+  ≥ 24 figure is not invented here: it is the same number already
+  used later in this README's Testing section and stated
+  consistently across every plan overview under `.ai/specs/` that
+  designed this codebase (for example
+  `.ai/specs/2026-07-19-newton-planning-core/000-overview.md` and
+  `.ai/specs/2026-07-20-newton-knowledge-server/000-overview.md`).
+  This section exists so that requirement is visible before a
+  reader reaches the Testing section, not to change what the
+  requirement is.
+- **Claude Code.** This repository is a Claude Code plugin
+  marketplace. The `claude` CLI's `plugin marketplace` and `plugin
+  install` subcommands, used under One-time setup and Installing
+  Newton below, are how it is consumed.
+
+## Project Structure
+
+```
+ai-marketplace/
+├── .ai/
+│   └── specs/                   Newton plan files (brainstorm/plan/work output)
+│       └── YYYY-MM-DD-{slug}/   one dated directory per plan
+│           ├── 000-overview.md  task-independent design doc
+│           └── NNN-{slug}.md    one file per task
+├── .claude-plugin/
+│   └── marketplace.json         marketplace manifest listing this repo's plugins
+├── .newton/                     runtime-only, gitignored (see .gitignore);
+│                                 created on first index build, holds
+│                                 knowledge.db (newton-knowledge's SQLite store)
+├── plugins/
+│   └── newton/                  the Newton plugin
+│       ├── .claude-plugin/plugin.json   plugin manifest
+│       ├── .mcp.json                    registers the newton-knowledge MCP server
+│       ├── hooks/hooks.json             plugin-level lifecycle hooks
+│       ├── scripts/                     deterministic TypeScript script layer
+│       │   └── lib/                     the ≥95%-covered core (config, plan,
+│       │                                 dag, indexer, search, store, tools, ...)
+│       ├── skills/                      brainstorm/, plan/, work/ — one
+│       │                                 SKILL.md plus references/ each
+│       └── tests/                       node --test suite, one file per lib module
+├── scripts/
+│   ├── hooks/pre-commit          installed by `make install` to run
+│   │                              `make validate` pre-commit
+│   └── validate-plugins.sh       strict manifest validation used by `make validate`
+├── AGENTS.md                     includes README.md and .ai/rules/code-style.md
+├── CLAUDE.md                     single-line @AGENTS.md cascade include
+├── Makefile                      validate / install / test targets
+└── README.md                     this file
+```
+
 ## One-time setup
 
 ```bash

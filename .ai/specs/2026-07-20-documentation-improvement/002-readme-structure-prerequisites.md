@@ -2,7 +2,7 @@
 task: 2
 slug: readme-structure-prerequisites
 requires: [1]
-status: pending
+status: done
 model: sonnet
 effort: medium
 files:
