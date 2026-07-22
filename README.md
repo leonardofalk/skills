@@ -94,7 +94,7 @@ deterministic script layer:
   `.ai/specs/`, including per-plan lifecycle hooks and custom
   executors.
 - `newton:plan` — fans out one writer subagent per task, verifies
-  with a deterministic lint (`scripts/lint-plan.ts`) plus per-task
+  with a deterministic lint (`plugins/newton/scripts/lint-plan.ts`) plus per-task
   verifier agents, and flips the plan to `ready`.
 - `newton:work` — computes dispatch waves from the task DAG, runs
   executor subagents in parallel with `before_task`/`after_task`
@@ -103,14 +103,14 @@ deterministic script layer:
 - **Cross-plan prerequisites** — a plan's `000-overview.md` can
   declare `prerequisites: [<exact .ai/specs folder name>, ...]`.
   `plugins/newton/scripts/lib/prerequisites.ts`'s
-  `checkPrerequisites()` is wired into `scripts/lint-plan.ts`, which
+  `checkPrerequisites()` is wired into `plugins/newton/scripts/lint-plan.ts`, which
   runs in both `newton:plan`'s deterministic-lint step and
   `newton:work`'s entry gate, refusing loudly if a named
   prerequisite plan isn't `status: done` yet and naming the blocking
   plan and its current status in the lint output. An unmet
   prerequisite blocks a plan from ever reaching `ready`, not just
   from being delivered. Only `newton:brainstorm` is exempt, since it
-  never invokes `lint-plan.ts`.
+  never invokes `plugins/newton/scripts/lint-plan.ts`.
 
 Newton never writes implementation code; dispatched executors do.
 Project-level settings live in an optional `newton.yml` at the
@@ -202,7 +202,7 @@ subagent per task — always, no threshold — producing files such as:
 .ai/specs/2026-07-21-healthz-endpoint/003-integration-test.md
 ```
 
-It runs `scripts/lint-plan.ts` against the whole plan directory,
+It runs `plugins/newton/scripts/lint-plan.ts` against the whole plan directory,
 dispatches one verifier subagent per task file, and rewrites (up to
 `plan.rewrite_attempts` from `newton.yml`, default 2) any task that
 fails lint or verification. Once every task is clean, it runs any
