@@ -2,7 +2,7 @@
 task: 5
 slug: readme-knowledge-graph-internals
 requires: [4]
-status: pending
+status: done
 model: sonnet
 effort: medium
 files:
