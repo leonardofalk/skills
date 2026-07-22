@@ -100,11 +100,55 @@ deterministic script layer:
   executor subagents in parallel with `before_task`/`after_task`
   hooks, isolates failures, commits per task, and reports once at
   the end.
+- **Cross-plan prerequisites** — a plan's `000-overview.md` can
+  declare `prerequisites: [<exact .ai/specs folder name>, ...]`.
+  `plugins/newton/scripts/lib/prerequisites.ts`'s
+  `checkPrerequisites()` is wired into `scripts/lint-plan.ts`, which
+  runs in both `newton:plan`'s deterministic-lint step and
+  `newton:work`'s entry gate, refusing loudly if a named
+  prerequisite plan isn't `status: done` yet and naming the blocking
+  plan and its current status in the lint output. An unmet
+  prerequisite blocks a plan from ever reaching `ready`, not just
+  from being delivered. Only `newton:brainstorm` is exempt, since it
+  never invokes `lint-plan.ts`.
 
 Newton never writes implementation code; dispatched executors do.
 Project-level settings live in an optional `newton.yml` at the
 consuming project's root (size budgets, rewrite attempts,
 commit-per-task, context-monitor threshold).
+
+No `newton.yml` file is checked into this repo —
+`plugins/newton/scripts/lib/config.ts`'s `loadConfig()` catches
+`ENOENT` on that path and falls back to `defaultConfig()`, so an
+absent file is a supported, fully-defaulted state rather than an
+error. The example below is exactly that default, spelled out as a
+real `newton.yml` you can drop in and edit selectively —
+`mergeConfig()` only overrides the keys you set and keeps the rest
+at these defaults:
+
+```yaml
+plan:
+  task_size:
+    warn_kb: 16
+    fail_kb: 32
+  rewrite_attempts: 2
+work:
+  commit_per_task: true
+context_monitor:
+  warn_at: 0.5
+knowledge:
+  roots:
+    - .
+  exclude_dirs:
+    - node_modules
+    - .git
+    - .newton
+    - dist
+    - build
+  chunk_lines: 60
+  chunk_overlap: 10
+  default_top_k: 8
+```
 
 ## Knowledge retrieval (newton-knowledge)
 

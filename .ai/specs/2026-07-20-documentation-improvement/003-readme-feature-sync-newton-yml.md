@@ -2,7 +2,7 @@
 task: 3
 slug: readme-feature-sync-newton-yml
 requires: [2]
-status: pending
+status: done
 model: sonnet
 effort: medium
 files:
