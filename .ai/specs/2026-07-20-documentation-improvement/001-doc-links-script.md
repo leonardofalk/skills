@@ -2,7 +2,7 @@
 task: 1
 slug: doc-links-script
 requires: []
-status: pending
+status: done
 model: sonnet
 effort: high
 files:

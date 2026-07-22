@@ -1,7 +1,7 @@
 ---
 plan: documentation-improvement
 created: 2026-07-20
-status: ready
+status: in_progress
 tasks: 6
 hooks:
   work:
