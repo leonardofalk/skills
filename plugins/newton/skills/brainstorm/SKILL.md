@@ -29,10 +29,10 @@ skill's directory.**
 
 ## Process
 
-1. **Ground yourself.** Read `newton.yml` at the project root if it
-   exists (size budgets live there). Scan `.ai/specs/` for related
-   prior plans and read the closest ones. Explore the repo enough to
-   ask informed questions.
+1. **Ground yourself.** Read `.newton/config.json` at the project
+   root if it exists (size budgets and hooks live there). Scan
+   `.newton/specs/` for related prior plans and read the closest
+   ones. Explore the repo enough to ask informed questions.
 2. **Scope check.** If the idea spans multiple independent
    subsystems, say so immediately and split it: one plan per
    subsystem, brainstormed one at a time. Do not refine details of an
@@ -44,15 +44,15 @@ skill's directory.**
    the 5 W's before committing to the 2 H's.
 4. **Capture Newton-specific decisions.** During the interview,
    explicitly ask about and record:
-   - lifecycle hooks for this plan (`plan.before_write`,
-     `plan.after_write`, `work.before_task`, `work.after_task`) —
-     each as `skill:<name>` or `script:<path>`;
+   - lifecycle hooks for this plan (`before_plan`, `after_plan`,
+     `before_work`, `after_work`) — each as `skill:<name>` or
+     `script:<path>`;
    - custom executors: tasks that should run with the user's own
      `agent:` or required `skills:`;
    - per-task `model:`/`effort:` hints (the cost lever).
    - **prerequisite plans**: does this plan depend on another plan
      being fully `done` before `newton:work` can deliver it? List
-     `.ai/specs/*/` directories as a picker rather than asking the
+     `.newton/specs/*/` directories as a picker rather than asking the
      user to recall exact folder names. Record each as an exact
      folder name in `prerequisites:` — never the `plan:` slug, which
      isn't guaranteed unique. This only gates `newton:work`'s entry,
@@ -60,8 +60,8 @@ skill's directory.**
 5. **Present the design in sections** scaled to complexity, asking
    after each section whether it is right. Revise until approved.
 6. **Write the overview** to
-   `.ai/specs/YYYY-MM-DD-<plan-slug>/000-overview.md` (creation date,
-   kebab-case slug). Frontmatter: `plan`, `created`, `status: draft`,
+   `.newton/specs/YYYY-MM-DD-<plan-slug>/000-overview.md` (creation
+   date, kebab-case slug). Frontmatter: `plan`, `created`, `status: draft`,
    `tasks: <N>`, `hooks:` when any were captured, and
    `prerequisites:` when any were captured. Body: goal,
    non-goals, decisions table with rationale, architecture (mermaid,
@@ -80,6 +80,7 @@ skill's directory.**
 The overview must parse cleanly: `node
 ${CLAUDE_PLUGIN_ROOT}/scripts/lint-plan.ts <plan-dir>` will be run by
 `newton:plan` with task files present; malformed frontmatter fails
-loudly there. Keep every planned task's scope inside the `newton.yml`
-size budget (default 4–16 KB per task file) — if a task cannot be
-described that small, split it in the dependency table now.
+loudly there. Keep every planned task's scope inside the
+`.newton/config.json` size budget (default 4–16 KB per task file) —
+if a task cannot be described that small, split it in the dependency
+table now.

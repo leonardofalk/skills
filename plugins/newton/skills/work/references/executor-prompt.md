@@ -32,7 +32,3 @@ Rules:
 ## Your task file
 
 {{full task file content}}
-
-## before_task hook output
-
-{{hook outputs, or "none"}}

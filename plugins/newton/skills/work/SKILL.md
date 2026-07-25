@@ -1,6 +1,6 @@
 ---
 name: work
-description: Use when a Newton plan is ready and its tasks must be delivered — computes dispatch waves from the DAG, runs executor subagents in parallel with before_task/after_task hooks, isolates failures (block dependents, keep independent branches running), commits per task, and reports once at the end. The orchestrator never writes implementation code.
+description: Use when a Newton plan is ready and its tasks must be delivered — computes dispatch waves from the DAG, runs executor subagents in parallel bracketed by once-per-run before_work/after_work hooks and guard-rail regeneration, isolates failures (block dependents, keep independent branches running), commits per task, and reports once at the end. The orchestrator never writes implementation code.
 model: sonnet
 effort: medium
 author: Leonardo <leonardo.falk@hotmail.com>
@@ -25,10 +25,32 @@ Set `PLAN_DIR` and `ROOT` in every command below.
    entry; `approved` means `newton:plan` has not run).
 3. Working tree is clean (`git status --porcelain` is empty) — task
    commits must contain only task work.
+4. **Guard-rail regeneration.** Call
+   `findMissingGuardrails(projectRoot, planSlug, hooks)` (task 4,
+   `lib/guardrails.ts`) against the overview's hook entries; for
+   each `MissingGuardrail` it returns, write a script satisfying
+   its `check` sentence to its `scriptPath` before proceeding.
 
-Then: `node ${CLAUDE_PLUGIN_ROOT}/scripts/plan-status.ts <PLAN_DIR> overview in_progress`
+Then, in order:
+
+- Run `node ${CLAUDE_PLUGIN_ROOT}/scripts/recall.ts <PLAN_DIR> before_work <ROOT>`,
+  capturing its output as run context. It prints nothing when
+  `.newton/config.json`'s `knowledge.auto_recall` is `"off"`.
+- Run `node ${CLAUDE_PLUGIN_ROOT}/scripts/run-hooks.ts <PLAN_DIR> before_work --root <ROOT>`.
+  Exit `1` aborts before any task is dispatched — report the stderr
+  line naming the failing hook, its tier, and its exit code.
+  Otherwise parse the JSON on stdout and walk `results` in order:
+  for each `kind: "skill"` entry, invoke it via the Skill tool using
+  `target`, in that position; `kind: "script"` entries need no
+  further action.
+- `node ${CLAUDE_PLUGIN_ROOT}/scripts/plan-status.ts <PLAN_DIR> overview in_progress`
 
 ## Delivery Loop
+
+`before_work`/`after_work` are phase-level, not per-task — they ran
+once at entry (above) and run once more at wrap-up (below). No hook
+runs between individual tasks — per-task hooks were removed from
+this vocabulary.
 
 Repeat until `next` is empty:
 
@@ -36,29 +58,22 @@ Repeat until `next` is empty:
    → the dispatchable task numbers (pending, all requires done).
 2. For each task in `next`, in parallel:
    - `node ${CLAUDE_PLUGIN_ROOT}/scripts/plan-status.ts <PLAN_DIR> task <N> in_progress`
-   - Run `work.before_task` hooks from the overview frontmatter
-     (`skill:` → Skill tool, `script:` → run it; non-zero +
-     `continue_on_error: false` marks the task failed without
-     dispatching). Capture output.
    - Dispatch one executor subagent built from
      `references/executor-prompt.md`. Honor the task frontmatter:
      `model`/`effort` → the Agent call's model/effort; `agent` → the
      named agent type; `skills` → instruct the executor to load them
-     first. Executor input is exactly: overview body + its task file +
-     before_task hook output.
+     first. Executor input is exactly: overview body + its task file.
 3. When an executor finishes:
    - Executor reported failure → `plan-status.ts <PLAN_DIR> task <N> failed`
      (dependents auto-cascade to `blocked`), record the reason for
      the report, and keep every unrelated branch running.
-   - Executor reported success → run `work.after_task` hooks. A
-     failing blocking hook = task failure (a task is not done until
-     its gate passes): mark `failed` as above. All pass →
-     `plan-status.ts <PLAN_DIR> task <N> done`, then commit (below).
+   - Executor reported success → `plan-status.ts <PLAN_DIR> task <N> done`,
+     then commit (below).
 4. Loop back to `--next` for newly unblocked tasks.
 
 ## Commit Per Task (orchestrator-only, serialized)
 
-If `work.commit_per_task` in `newton.yml` is true (default): after a
+If `work.commit_per_task` in `.newton/config.json` is true (default): after a
 task flips to `done`, stage that task's `files:` list plus its plan
 task file (status change) and commit. Message format follows the
 project's/user's own commit conventions from your context — Newton
@@ -67,8 +82,13 @@ never batch two tasks into one commit.
 
 ## Wrap-up
 
-- All tasks `done` →
+- All tasks `done` → run
+  `node ${CLAUDE_PLUGIN_ROOT}/scripts/run-hooks.ts <PLAN_DIR> after_work --root <ROOT>`,
+  capturing its output for the report (a failure here is reported,
+  never rolled back — `after_*` points never gate), then
   `node ${CLAUDE_PLUGIN_ROOT}/scripts/plan-status.ts <PLAN_DIR> overview done`
+  — this also deletes `.newton/tmp/scripts/<plan-slug>/`, the plan's
+  guard rails, since the work they gated is finished.
 - Any `failed`/`blocked` remain → leave the overview `in_progress`;
   the user fixes and re-runs `newton:work` (entry gate tolerates
   `in_progress`), which resumes: `done` tasks are skipped, `failed`/

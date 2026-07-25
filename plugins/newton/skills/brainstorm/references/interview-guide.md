@@ -47,10 +47,12 @@ verified by reading it, never by memory.
 
 ## Hook capture questions
 
-- "Should anything run before task files are written (`before_write`)?
+- "Should anything run before task files are written (`before_plan`)?
   Output is injected into every writer's context."
-- "Should anything gate task completion (`after_task`) — a test suite,
-  a linter, a security scan?"
+- "Should anything run once the whole work phase finishes
+  (`after_work`) — a test suite, a linter, a security scan? It runs
+  once per `newton:work` invocation, not once per task — per-task
+  hooks were removed from this vocabulary."
 - "Any task that must run with your own agent or skills?"
 - For each hook: does failure block the phase (default) or is it
   advisory (`continue_on_error: true`)?
@@ -58,8 +60,8 @@ verified by reading it, never by memory.
 ## Prerequisite capture questions
 
 - "Does this plan depend on another plan being fully finished first?"
-  List `.ai/specs/*/` for the user to pick from rather than asking
-  them to recall a folder name.
+  List `.newton/specs/*/` for the user to pick from rather than
+  asking them to recall a folder name.
 - Record the exact folder name, not the plan slug — folder names are
   unique by construction (the filesystem enforces it), slugs are not.
 - This only gates `newton:work`'s entry, never `newton:plan` —

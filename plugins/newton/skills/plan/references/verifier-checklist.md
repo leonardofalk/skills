@@ -8,7 +8,10 @@ Check, in order:
 1. **Grounding.** Every file path, module, function, CLI flag and
    API the task references either exists in the repo today, is
    produced by a task listed in `requires`, or is created by this
-   task itself. Name anything invented.
+   task itself. Name anything invented. Hook names must be one of
+   the four current phase-level points and every spec/config path
+   must fall under `.newton/` — flag any pre-v2 hook name or
+   spec/config path as invented.
 2. **Runnability.** Every command would run as written (correct
    binary, flags, paths, working directory). Quote any that would
    not, with the reason.

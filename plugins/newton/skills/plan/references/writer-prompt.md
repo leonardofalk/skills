@@ -45,6 +45,10 @@ Ground truth you may rely on (and nothing else):
 
 {{skeleton}}
 
-## before_write hook output
+## Knowledge recall output
+
+{{recall.ts output, or "none"}}
+
+## before_plan hook output
 
 {{hook outputs, or "none"}}
