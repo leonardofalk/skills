@@ -3,7 +3,8 @@
 .claude/.headroom*
 CLAUDE.local.md
 .tokensave
-/.newton/
+.newton/tmp/
+.newton/db/
 
 # node
 node_modules
