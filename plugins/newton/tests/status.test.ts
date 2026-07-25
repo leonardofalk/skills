@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadPlanDir } from '../scripts/lib/plan.ts';
@@ -89,4 +89,28 @@ test('CLI exits 1 on illegal transitions and 2 on usage errors', () => {
     () => execFileSync(process.execPath, [CLI, dir, 'task', 'one'], { stdio: 'pipe' }),
     (e: unknown) => (e as { status: number }).status === 2,
   );
+});
+
+test('CLI overview done transition deletes the guard-rail scripts directory for that plan slug', () => {
+  const dir = planWith({ t1: 'done', t2: 'done', t3: 'done', t4: 'done' }, 'in_progress');
+  const projectRoot = mkdtempSync(join(tmpdir(), 'newton-guardrail-cwd-'));
+  const guardDir = join(projectRoot, '.newton', 'tmp', 'scripts', 'demo');
+  mkdirSync(guardDir, { recursive: true });
+  writeFileSync(join(guardDir, 'check-migrations.ts'), '// guard rail\n');
+
+  execFileSync(process.execPath, [CLI, dir, 'overview', 'done'], { encoding: 'utf8', cwd: projectRoot });
+
+  assert.equal(existsSync(guardDir), false);
+});
+
+test('CLI overview transition other than done leaves any guard-rail scripts directory untouched', () => {
+  const dir = planWith({ t1: 'pending', t2: 'pending', t3: 'pending', t4: 'pending' }, 'ready');
+  const projectRoot = mkdtempSync(join(tmpdir(), 'newton-guardrail-cwd-'));
+  const guardDir = join(projectRoot, '.newton', 'tmp', 'scripts', 'demo');
+  mkdirSync(guardDir, { recursive: true });
+  writeFileSync(join(guardDir, 'check-migrations.ts'), '// guard rail\n');
+
+  execFileSync(process.execPath, [CLI, dir, 'overview', 'in_progress'], { encoding: 'utf8', cwd: projectRoot });
+
+  assert.equal(existsSync(guardDir), true);
 });

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { loadPlanDir, PlanValidationError } from './lib/plan.ts';
 import { PLAN_STATUSES, TASK_STATUSES, type PlanStatus, type TaskStatus } from './lib/types.ts';
 import { transitionTask, transitionOverview, StatusError, type FileUpdate } from './lib/status.ts';
+import { cleanupGuardrailScripts } from './lib/guardrails.ts';
 
 const USAGE =
   'usage: plan-status.ts <plan-dir> task <number> <status>\n' +
@@ -43,6 +44,9 @@ export function main(argv: string[]): number {
     for (const u of updates) {
       writeFileSync(join(dir, u.file), u.content);
       process.stdout.write(`updated ${u.file}: status ${statusOf(u)}\n`);
+    }
+    if (kind === 'overview' && statusOf(updates[0]) === 'done') {
+      cleanupGuardrailScripts(process.cwd(), plan.overview.plan);
     }
     return 0;
   } catch (e) {
