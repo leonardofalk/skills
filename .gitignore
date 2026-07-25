@@ -1,4 +1,10 @@
 # AI
 .claude/settings.local.json
+.claude/.headroom*
 CLAUDE.local.md
+.tokensave
 /.newton/
+
+# node
+node_modules
+.tool-versions
