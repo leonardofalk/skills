@@ -2,10 +2,12 @@ export const TASK_STATUSES = ['pending', 'in_progress', 'done', 'failed', 'block
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 export const PLAN_STATUSES = ['draft', 'approved', 'ready', 'in_progress', 'done'] as const;
 export type PlanStatus = (typeof PLAN_STATUSES)[number];
-export interface HookEntry { uses: string; continue_on_error: boolean }
+export interface HookEntry { uses: string; continue_on_error: boolean; check?: string }
 export interface PhaseHooks {
-  plan: { before_write: HookEntry[]; after_write: HookEntry[] };
-  work: { before_task: HookEntry[]; after_task: HookEntry[] };
+  before_plan: HookEntry[];
+  after_plan: HookEntry[];
+  before_work: HookEntry[];
+  after_work: HookEntry[];
 }
 export interface TaskFrontmatter {
   task: number; slug: string; requires: number[]; status: TaskStatus;

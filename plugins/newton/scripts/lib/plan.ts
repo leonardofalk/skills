@@ -57,11 +57,17 @@ function relPathOk(p: string): boolean {
 }
 
 export function emptyHooks(): PhaseHooks {
-  return {
-    plan: { before_write: [], after_write: [] },
-    work: { before_task: [], after_task: [] },
-  };
+  return { before_plan: [], after_plan: [], before_work: [], after_work: [] };
 }
+
+const HOOK_POINTS = ['before_plan', 'after_plan', 'before_work', 'after_work'] as const;
+type HookPoint = (typeof HOOK_POINTS)[number];
+const HOOK_POINT_MIGRATION: Record<string, string> = {
+  before_write: 'hooks: "before_write" is now "before_plan"',
+  after_write: 'hooks: "after_write" is now "after_plan"',
+  before_task: 'hooks: "before_task" was deleted, not renamed — per-task hooks no longer exist',
+  after_task: 'hooks: "after_task" was deleted, not renamed — per-task hooks no longer exist',
+};
 
 function parseHookEntries(v: YamlValue | undefined, where: string, issues: Issues): HookEntry[] {
   if (v === undefined) return [];
@@ -76,7 +82,7 @@ function parseHookEntries(v: YamlValue | undefined, where: string, issues: Issue
       continue;
     }
     for (const k of Object.keys(entry)) {
-      if (k !== 'uses' && k !== 'continue_on_error') issues.add(`${where}: unknown hook key "${k}"`);
+      if (k !== 'uses' && k !== 'continue_on_error' && k !== 'check') issues.add(`${where}: unknown hook key "${k}"`);
     }
     if (typeof entry.uses !== 'string' || !HOOK_USES.test(entry.uses)) {
       issues.add(`${where}: "uses" must match skill:<name> or script:<path>`);
@@ -86,7 +92,13 @@ function parseHookEntries(v: YamlValue | undefined, where: string, issues: Issue
       issues.add(`${where}: "continue_on_error" must be a boolean`);
       continue;
     }
-    out.push({ uses: entry.uses, continue_on_error: entry.continue_on_error === true });
+    if (entry.check !== undefined && typeof entry.check !== 'string') {
+      issues.add(`${where}: "check" must be a string`);
+      continue;
+    }
+    const parsed: HookEntry = { uses: entry.uses, continue_on_error: entry.continue_on_error === true };
+    if (typeof entry.check === 'string') parsed.check = entry.check;
+    out.push(parsed);
   }
   return out;
 }
@@ -98,28 +110,16 @@ function parseHooks(v: YamlValue | undefined, issues: Issues): PhaseHooks {
     issues.add('"hooks" must be a map');
     return hooks;
   }
-  const points: Record<'plan' | 'work', string[]> = {
-    plan: ['before_write', 'after_write'],
-    work: ['before_task', 'after_task'],
-  };
-  for (const phase of Object.keys(v)) {
-    if (phase !== 'plan' && phase !== 'work') {
-      issues.add(`hooks: unknown phase "${phase}"`);
+  for (const point of Object.keys(v)) {
+    if (point in HOOK_POINT_MIGRATION) {
+      issues.add(HOOK_POINT_MIGRATION[point]);
       continue;
     }
-    const phaseVal = v[phase];
-    if (!isMap(phaseVal)) {
-      issues.add(`hooks.${phase} must be a map`);
+    if (!(HOOK_POINTS as readonly string[]).includes(point)) {
+      issues.add(`hooks: unknown hook point "${point}"`);
       continue;
     }
-    for (const point of Object.keys(phaseVal)) {
-      if (!points[phase].includes(point)) {
-        issues.add(`hooks.${phase}: unknown hook point "${point}"`);
-        continue;
-      }
-      const entries = parseHookEntries(phaseVal[point], `hooks.${phase}.${point}`, issues);
-      (hooks[phase] as unknown as Record<string, HookEntry[]>)[point] = entries;
-    }
+    hooks[point as HookPoint] = parseHookEntries(v[point], `hooks.${point}`, issues);
   }
   return hooks;
 }

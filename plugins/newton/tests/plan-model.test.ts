@@ -43,37 +43,74 @@ test('parseTaskFrontmatter rejects absolute and dot-dot paths', () => {
   }
 });
 
-test('parseOverviewFrontmatter defaults hooks to empty phase lists', () => {
+test('parseOverviewFrontmatter defaults hooks to empty flat point lists', () => {
   const ov = parseOverviewFrontmatter({ plan: 'p', created: '2026-07-19', status: 'draft', tasks: 2 }, 'o.md');
   assert.deepEqual(ov.hooks, {
-    plan: { before_write: [], after_write: [] },
-    work: { before_task: [], after_task: [] },
+    before_plan: [], after_plan: [], before_work: [], after_work: [],
   });
 });
 
-test('parseOverviewFrontmatter parses hook entries and defaults continue_on_error', () => {
+test('parseOverviewFrontmatter parses hook entries, check, and defaults continue_on_error', () => {
   const ov = parseOverviewFrontmatter({
     plan: 'p', created: '2026-07-19', status: 'approved', tasks: 1,
-    hooks: { plan: { before_write: [{ uses: 'skill:x' }, { uses: 'script:y.ts', continue_on_error: true }] } },
+    hooks: {
+      before_plan: [{ uses: 'skill:x' }, { uses: 'script:y.ts', continue_on_error: true }],
+      before_work: [{ uses: 'script:.newton/tmp/scripts/p/check.ts', check: 'exit 0 if lint clean' }],
+    },
   }, 'o.md');
-  assert.deepEqual(ov.hooks.plan.before_write, [
+  assert.deepEqual(ov.hooks.before_plan, [
     { uses: 'skill:x', continue_on_error: false },
     { uses: 'script:y.ts', continue_on_error: true },
   ]);
-  assert.deepEqual(ov.hooks.work, { before_task: [], after_task: [] });
+  assert.deepEqual(ov.hooks.after_plan, []);
+  assert.deepEqual(ov.hooks.before_work, [
+    { uses: 'script:.newton/tmp/scripts/p/check.ts', continue_on_error: false, check: 'exit 0 if lint clean' },
+  ]);
+  assert.deepEqual(ov.hooks.after_work, []);
 });
 
 test('parseOverviewFrontmatter rejects bad hooks shapes', () => {
   for (const hooks of [
     { deploy: {} },
-    { plan: { on_save: [] } },
-    { plan: { before_write: [{ uses: 'not-a-ref' }] } },
-    { plan: { before_write: [{ uses: 'skill:x', wat: 1 }] } },
+    { on_save: [] },
+    { before_plan: [{ uses: 'not-a-ref' }] },
+    { before_plan: [{ uses: 'skill:x', wat: 1 }] },
+    { before_plan: [{ uses: 'skill:x', check: 1 }] },
   ]) {
     assert.throws(
       () => parseOverviewFrontmatter({ plan: 'p', created: '2026-07-19', status: 'draft', tasks: 1, hooks }, 'o.md'),
       PlanValidationError,
     );
+  }
+});
+
+test('parseOverviewFrontmatter rejects old before_write/after_write with a migration hint', () => {
+  try {
+    parseOverviewFrontmatter({
+      plan: 'p', created: '2026-07-19', status: 'draft', tasks: 1,
+      hooks: { before_write: [], after_write: [] },
+    }, 'o.md');
+    assert.fail('should have thrown');
+  } catch (e) {
+    assert.ok(e instanceof PlanValidationError);
+    const text = e.issues.join('\n');
+    assert.match(text, /hooks: "before_write" is now "before_plan"/);
+    assert.match(text, /hooks: "after_write" is now "after_plan"/);
+  }
+});
+
+test('parseOverviewFrontmatter rejects old before_task/after_task as deleted, not renamed', () => {
+  try {
+    parseOverviewFrontmatter({
+      plan: 'p', created: '2026-07-19', status: 'draft', tasks: 1,
+      hooks: { before_task: [], after_task: [] },
+    }, 'o.md');
+    assert.fail('should have thrown');
+  } catch (e) {
+    assert.ok(e instanceof PlanValidationError);
+    const text = e.issues.join('\n');
+    assert.match(text, /hooks: "before_task" was deleted, not renamed — per-task hooks no longer exist/);
+    assert.match(text, /hooks: "after_task" was deleted, not renamed — per-task hooks no longer exist/);
   }
 });
 
