@@ -37,7 +37,7 @@ export function createTools(ctx: ToolsContext): ToolDef[] {
   return [
     {
       name: 'search',
-      description: 'Hybrid full-text search (BM25) over indexed repo code, docs, and .ai/specs plans.',
+      description: 'Hybrid full-text search (BM25) over indexed repo code, docs, and .newton/specs plans.',
       inputSchema: {
         type: 'object',
         properties: {

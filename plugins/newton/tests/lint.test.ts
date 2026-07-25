@@ -114,9 +114,10 @@ test('CLI exits 2 on usage errors', () => {
   );
 });
 
-test('CLI honors --root for newton.yml budgets', () => {
+test('CLI honors --root for .newton/config.json budgets', () => {
   const root = mkdtempSync(join(tmpdir(), 'newton-root-'));
-  writeFileSync(join(root, 'newton.yml'), 'plan:\n  task_size:\n    warn_kb: 1\n    fail_kb: 1\n');
+  mkdirSync(join(root, '.newton'), { recursive: true });
+  writeFileSync(join(root, '.newton', 'config.json'), JSON.stringify({ plan: { task_size: { warn_kb: 1, fail_kb: 1 } } }));
   const dir = brokenCopy((d) => {
     const t = readFileSync(join(d, '001-first.md'), 'utf8');
     writeFileSync(join(d, '001-first.md'), `${t}\n${'y'.repeat(1500)}\n`);
@@ -131,7 +132,7 @@ test('CLI honors --root for newton.yml budgets', () => {
 
 function buildRootWithPrereq(prereqStatus: string): { root: string; dependentDir: string } {
   const root = mkdtempSync(join(tmpdir(), 'newton-prereq-root-'));
-  const specs = join(root, '.ai', 'specs');
+  const specs = join(root, '.newton', 'specs');
   mkdirSync(specs, { recursive: true });
 
   const prereqDir = join(specs, '2026-01-01-prereq-plan');
@@ -169,8 +170,8 @@ test('CLI fails loudly when a declared prerequisite is not done', () => {
 
 test('CLI fails loudly when a declared prerequisite directory does not exist', () => {
   const root = mkdtempSync(join(tmpdir(), 'newton-prereq-root-'));
-  mkdirSync(join(root, '.ai', 'specs'), { recursive: true });
-  const dependentDir = join(root, '.ai', 'specs', '2026-01-02-dependent-plan');
+  mkdirSync(join(root, '.newton', 'specs'), { recursive: true });
+  const dependentDir = join(root, '.newton', 'specs', '2026-01-02-dependent-plan');
   mkdirSync(dependentDir, { recursive: true });
   writeFileSync(join(dependentDir, '000-overview.md'),
     '---\nplan: dependent-plan\ncreated: 2026-01-02\nstatus: draft\ntasks: 1\nprerequisites:\n  - 2026-01-01-nonexistent\n---\n# Dependent\n');

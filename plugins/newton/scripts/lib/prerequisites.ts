@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { loadPlanDir, PlanValidationError } from './plan.ts';
+import { specsDir } from './paths.ts';
 import type { PlanDir } from './types.ts';
 import type { LintFinding } from './lint.ts';
 
@@ -8,7 +9,7 @@ export function checkPrerequisites(plan: PlanDir, root: string): LintFinding[] {
   for (const dirName of plan.overview.prerequisites) {
     let prereq: PlanDir;
     try {
-      prereq = loadPlanDir(join(root, '.ai', 'specs', dirName));
+      prereq = loadPlanDir(join(specsDir(root), dirName));
     } catch (e) {
       const reason = e instanceof PlanValidationError ? e.issues.join('; ') : (e as Error).message;
       findings.push({

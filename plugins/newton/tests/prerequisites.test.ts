@@ -14,13 +14,13 @@ function writePlan(dir: string, overview: string, tasks: Record<string, string> 
 
 function seededRoot(): string {
   const root = mkdtempSync(join(tmpdir(), 'newton-prereq-'));
-  mkdirSync(join(root, '.ai', 'specs'), { recursive: true });
+  mkdirSync(join(root, '.newton', 'specs'), { recursive: true });
   return root;
 }
 
 test('no prerequisites declared produces no findings', () => {
   const root = seededRoot();
-  const dependentDir = join(root, '.ai', 'specs', '2026-01-02-dependent');
+  const dependentDir = join(root, '.newton', 'specs', '2026-01-02-dependent');
   writePlan(dependentDir, '---\nplan: dependent\ncreated: 2026-01-02\nstatus: draft\ntasks: 1\n---\n# D\n');
   const plan = loadPlanDir(dependentDir);
   assert.deepEqual(checkPrerequisites(plan, root), []);
@@ -28,9 +28,9 @@ test('no prerequisites declared produces no findings', () => {
 
 test('a done prerequisite produces no findings', () => {
   const root = seededRoot();
-  writePlan(join(root, '.ai', 'specs', '2026-01-01-prereq'),
+  writePlan(join(root, '.newton', 'specs', '2026-01-01-prereq'),
     '---\nplan: prereq\ncreated: 2026-01-01\nstatus: done\ntasks: 1\n---\n# P\n');
-  const dependentDir = join(root, '.ai', 'specs', '2026-01-02-dependent');
+  const dependentDir = join(root, '.newton', 'specs', '2026-01-02-dependent');
   writePlan(dependentDir,
     '---\nplan: dependent\ncreated: 2026-01-02\nstatus: draft\ntasks: 1\nprerequisites:\n  - 2026-01-01-prereq\n---\n# D\n');
   const plan = loadPlanDir(dependentDir);
@@ -39,9 +39,9 @@ test('a done prerequisite produces no findings', () => {
 
 test('a not-done prerequisite produces one error finding naming the folder, slug, and status', () => {
   const root = seededRoot();
-  writePlan(join(root, '.ai', 'specs', '2026-01-01-prereq'),
+  writePlan(join(root, '.newton', 'specs', '2026-01-01-prereq'),
     '---\nplan: prereq\ncreated: 2026-01-01\nstatus: in_progress\ntasks: 1\n---\n# P\n');
-  const dependentDir = join(root, '.ai', 'specs', '2026-01-02-dependent');
+  const dependentDir = join(root, '.newton', 'specs', '2026-01-02-dependent');
   writePlan(dependentDir,
     '---\nplan: dependent\ncreated: 2026-01-02\nstatus: draft\ntasks: 1\nprerequisites:\n  - 2026-01-01-prereq\n---\n# D\n');
   const plan = loadPlanDir(dependentDir);
@@ -54,7 +54,7 @@ test('a not-done prerequisite produces one error finding naming the folder, slug
 
 test('a missing prerequisite directory produces one error finding, not a thrown exception', () => {
   const root = seededRoot();
-  const dependentDir = join(root, '.ai', 'specs', '2026-01-02-dependent');
+  const dependentDir = join(root, '.newton', 'specs', '2026-01-02-dependent');
   writePlan(dependentDir,
     '---\nplan: dependent\ncreated: 2026-01-02\nstatus: draft\ntasks: 1\nprerequisites:\n  - 2026-01-01-nonexistent\n---\n# D\n');
   const plan = loadPlanDir(dependentDir);
@@ -66,9 +66,9 @@ test('a missing prerequisite directory produces one error finding, not a thrown 
 
 test('a prerequisite that exists but fails its own frontmatter validation is reported, not thrown', () => {
   const root = seededRoot();
-  writePlan(join(root, '.ai', 'specs', '2026-01-01-broken'),
+  writePlan(join(root, '.newton', 'specs', '2026-01-01-broken'),
     '---\nplan: broken\ncreated: 2026-01-01\nstatus: wat\ntasks: 1\n---\n# Broken\n');
-  const dependentDir = join(root, '.ai', 'specs', '2026-01-02-dependent');
+  const dependentDir = join(root, '.newton', 'specs', '2026-01-02-dependent');
   writePlan(dependentDir,
     '---\nplan: dependent\ncreated: 2026-01-02\nstatus: draft\ntasks: 1\nprerequisites:\n  - 2026-01-01-broken\n---\n# D\n');
   const plan = loadPlanDir(dependentDir);
@@ -79,11 +79,11 @@ test('a prerequisite that exists but fails its own frontmatter validation is rep
 
 test('multiple prerequisites: only the not-done one produces a finding', () => {
   const root = seededRoot();
-  writePlan(join(root, '.ai', 'specs', '2026-01-01-done-one'),
+  writePlan(join(root, '.newton', 'specs', '2026-01-01-done-one'),
     '---\nplan: done-one\ncreated: 2026-01-01\nstatus: done\ntasks: 1\n---\n# One\n');
-  writePlan(join(root, '.ai', 'specs', '2026-01-01-pending-one'),
+  writePlan(join(root, '.newton', 'specs', '2026-01-01-pending-one'),
     '---\nplan: pending-one\ncreated: 2026-01-01\nstatus: ready\ntasks: 1\n---\n# Two\n');
-  const dependentDir = join(root, '.ai', 'specs', '2026-01-02-dependent');
+  const dependentDir = join(root, '.newton', 'specs', '2026-01-02-dependent');
   writePlan(dependentDir,
     '---\nplan: dependent\ncreated: 2026-01-02\nstatus: draft\ntasks: 1\nprerequisites:\n  - 2026-01-01-done-one\n  - 2026-01-01-pending-one\n---\n# D\n');
   const plan = loadPlanDir(dependentDir);
