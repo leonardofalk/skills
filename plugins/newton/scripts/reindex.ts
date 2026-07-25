@@ -1,12 +1,12 @@
-import { join } from 'node:path';
 import { loadConfig } from './lib/config.ts';
 import { openStore } from './lib/store.ts';
 import { reindex } from './lib/indexer.ts';
+import { knowledgeDbPath } from './lib/paths.ts';
 
 export function runReindexCli(projectRoot: string): number {
   try {
     const config = loadConfig(projectRoot);
-    const store = openStore(join(projectRoot, '.newton', 'knowledge.db'));
+    const store = openStore(knowledgeDbPath(projectRoot));
     const summary = reindex(store, projectRoot, config.knowledge);
     store.close();
     console.log(JSON.stringify(summary, null, 2));

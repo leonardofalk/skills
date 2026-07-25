@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from '../scripts/mcp-server.ts';
@@ -73,4 +73,11 @@ test('close() actually closes the underlying SQLite handle', async () => {
   assert.equal(server.store.db.isOpen, true);
   server.close();
   assert.equal(server.store.db.isOpen, false);
+});
+
+test('createServer opens the SQLite database at .newton/db/knowledge.sqlite (decision 12)', () => {
+  const root = fixtureRoot();
+  const server = createServer(root);
+  assert.equal(existsSync(join(root, '.newton', 'db', 'knowledge.sqlite')), true);
+  server.close();
 });

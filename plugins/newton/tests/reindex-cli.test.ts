@@ -14,15 +14,16 @@ test('runReindexCli returns 0 and populates the store on a clean project root', 
   const code = runReindexCli(root);
   assert.equal(code, 0);
 
-  const db = new DatabaseSync(join(root, '.newton', 'knowledge.db'));
+  const db = new DatabaseSync(join(root, '.newton', 'db', 'knowledge.sqlite'));
   const row = db.prepare('SELECT COUNT(*) AS n FROM files').get() as { n: number };
   assert.equal(row.n, 1);
   db.close();
 });
 
-test('runReindexCli returns 1 and writes nothing when newton.yml is malformed', () => {
+test('runReindexCli returns 1 and writes nothing when .newton/config.json is malformed', () => {
   const root = mkdtempSync(join(tmpdir(), 'newton-reindex-cli-'));
-  writeFileSync(join(root, 'newton.yml'), 'plan:\n\tbad: 1\n');
+  mkdirSync(join(root, '.newton'), { recursive: true });
+  writeFileSync(join(root, '.newton', 'config.json'), '{ not valid json');
 
   const code = runReindexCli(root);
   assert.equal(code, 1);
@@ -35,7 +36,7 @@ test('running twice in a row is idempotent (second run reports zero new work)', 
 
   assert.equal(runReindexCli(root), 0);
   assert.equal(runReindexCli(root), 0);
-  const db = new DatabaseSync(join(root, '.newton', 'knowledge.db'));
+  const db = new DatabaseSync(join(root, '.newton', 'db', 'knowledge.sqlite'));
   const row = db.prepare('SELECT COUNT(*) AS n FROM files').get() as { n: number };
   assert.equal(row.n, 1); // not duplicated
   db.close();

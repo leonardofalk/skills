@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, utimesSync, statSync, rmSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defaultConfig } from '../scripts/lib/config.ts';
-import { openStore, getEntity, getRelations, countEntities, countChunks, getMeta, planEntityId, taskEntityId, fileEntityId } from '../scripts/lib/store.ts';
+import { openStore, getEntity, getRelations, countEntities, countChunks, getMeta, getFile, planEntityId, taskEntityId, fileEntityId } from '../scripts/lib/store.ts';
 import { reindex } from '../scripts/lib/indexer.ts';
 
 function fixtureRoot(): string {
@@ -16,23 +16,23 @@ function fixtureRoot(): string {
   writeFileSync(join(root, 'src', 'image.bin'), Buffer.from([0x00, 0x01, 0x02, 0x00]));
   writeFileSync(join(root, 'src', 'huge.txt'), 'x'.repeat(1_000_001));
 
-  mkdirSync(join(root, '.ai', 'specs', '2026-01-01-demo'), { recursive: true });
+  mkdirSync(join(root, '.newton', 'specs', '2026-01-01-demo'), { recursive: true });
   writeFileSync(
-    join(root, '.ai', 'specs', '2026-01-01-demo', '000-overview.md'),
+    join(root, '.newton', 'specs', '2026-01-01-demo', '000-overview.md'),
     '---\nplan: demo\ncreated: 2026-01-01\nstatus: approved\ntasks: 1\n---\n\n# Demo\n\nSome overview prose.\n',
   );
   writeFileSync(
-    join(root, '.ai', 'specs', '2026-01-01-demo', '001-first.md'),
+    join(root, '.newton', 'specs', '2026-01-01-demo', '001-first.md'),
     '---\ntask: 1\nslug: first\nrequires: []\nstatus: pending\nfiles:\n  - src/a.ts\n---\n\n# One\n\nbody text\n',
   );
 
-  mkdirSync(join(root, '.ai', 'specs', '2026-01-01-broken'), { recursive: true });
+  mkdirSync(join(root, '.newton', 'specs', '2026-01-01-broken'), { recursive: true });
   writeFileSync(
-    join(root, '.ai', 'specs', '2026-01-01-broken', '000-overview.md'),
+    join(root, '.newton', 'specs', '2026-01-01-broken', '000-overview.md'),
     '---\nplan: broken\ncreated: 2026-01-01\nstatus: approved\ntasks: 1\n---\n\n# Broken\n',
   );
   writeFileSync(
-    join(root, '.ai', 'specs', '2026-01-01-broken', '001-oops.md'),
+    join(root, '.newton', 'specs', '2026-01-01-broken', '001-oops.md'),
     '---\ntask: 1\nslug: wrong-name\nrequires: []\nstatus: pending\nfiles:\n  - a.ts\n---\n\nfilename does not match slug\n',
   );
 
@@ -41,7 +41,7 @@ function fixtureRoot(): string {
 
 test('reindex classifies, chunks, skips, and links a fixture tree', () => {
   const root = fixtureRoot();
-  const store = openStore(join(root, '.newton', 'knowledge.db'));
+  const store = openStore(join(root, '.newton', 'db', 'knowledge.sqlite'));
   const summary = reindex(store, root, defaultConfig().knowledge);
 
   assert.equal(summary.skipped.some((s) => s.path === 'src/image.bin' && s.reason === 'binary file'), true);
@@ -71,7 +71,7 @@ test('reindex classifies, chunks, skips, and links a fixture tree', () => {
 
 test('a second reindex with no filesystem changes touches zero new/updated rows', () => {
   const root = fixtureRoot();
-  const store = openStore(join(root, '.newton', 'knowledge.db'));
+  const store = openStore(join(root, '.newton', 'db', 'knowledge.sqlite'));
   reindex(store, root, defaultConfig().knowledge);
   const chunksAfterFirst = countChunks(store);
 
@@ -86,7 +86,7 @@ test('a second reindex with no filesystem changes touches zero new/updated rows'
 
 test('reindex records a last_indexed_at timestamp on every run, including no-op runs', () => {
   const root = fixtureRoot();
-  const store = openStore(join(root, '.newton', 'knowledge.db'));
+  const store = openStore(join(root, '.newton', 'db', 'knowledge.sqlite'));
   reindex(store, root, defaultConfig().knowledge);
   const first = getMeta(store, 'last_indexed_at');
   assert.notEqual(first, undefined);
@@ -100,7 +100,7 @@ test('reindex records a last_indexed_at timestamp on every run, including no-op 
 
 test('editing one file only re-chunks that file, not its untouched siblings', () => {
   const root = fixtureRoot();
-  const store = openStore(join(root, '.newton', 'knowledge.db'));
+  const store = openStore(join(root, '.newton', 'db', 'knowledge.sqlite'));
   reindex(store, root, defaultConfig().knowledge);
 
   writeFileSync(join(root, 'src', 'a.ts'), 'export const a = 2; // changed\n'.repeat(5));
@@ -115,7 +115,7 @@ test('editing one file only re-chunks that file, not its untouched siblings', ()
 
 test('deleting a file removes its file row, chunks, and entity on the next full reindex', () => {
   const root = fixtureRoot();
-  const store = openStore(join(root, '.newton', 'knowledge.db'));
+  const store = openStore(join(root, '.newton', 'db', 'knowledge.sqlite'));
   reindex(store, root, defaultConfig().knowledge);
   assert.notEqual(getEntity(store, fileEntityId('src/a.ts')), undefined);
 
@@ -129,7 +129,7 @@ test('deleting a file removes its file row, chunks, and entity on the next full 
 
 test('reindex with an explicit onlyPaths list does not sweep for deletions elsewhere', () => {
   const root = fixtureRoot();
-  const store = openStore(join(root, '.newton', 'knowledge.db'));
+  const store = openStore(join(root, '.newton', 'db', 'knowledge.sqlite'));
   reindex(store, root, defaultConfig().knowledge);
 
   rmSync(join(root, 'src', 'image.bin'));
@@ -137,5 +137,34 @@ test('reindex with an explicit onlyPaths list does not sweep for deletions elsew
 
   assert.equal(summary.removed, 0); // targeted reindex never sweeps
   assert.equal(summary.scanned, 1);
+  store.close();
+});
+
+test('excluding **/*.md still parses .newton/specs plans into plan:/task: entities (decision 11 exemption)', () => {
+  const root = fixtureRoot();
+  const store = openStore(join(root, '.newton', 'db', 'knowledge.sqlite'));
+  const base = defaultConfig().knowledge;
+  const knowledge = { ...base, exclude: [...base.exclude, '**/*.md'] };
+
+  reindex(store, root, knowledge);
+
+  assert.notEqual(getEntity(store, planEntityId('demo')), undefined);
+  assert.notEqual(getEntity(store, taskEntityId('demo', 1)), undefined);
+  assert.deepEqual(getRelations(store, planEntityId('demo'), 'has_task'), [
+    { src: 'plan:demo', relation: 'has_task', dst: 'task:demo:1' },
+  ]);
+  store.close();
+});
+
+test('a plain file matched by exclude is never chunked or entity-tracked', () => {
+  const root = fixtureRoot();
+  const store = openStore(join(root, '.newton', 'db', 'knowledge.sqlite'));
+  const base = defaultConfig().knowledge;
+  const knowledge = { ...base, exclude: [...base.exclude, 'src/a.ts'] };
+
+  reindex(store, root, knowledge);
+
+  assert.equal(getFile(store, 'src/a.ts'), undefined);
+  assert.equal(getEntity(store, fileEntityId('src/a.ts')), undefined);
   store.close();
 });

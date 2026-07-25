@@ -1,5 +1,5 @@
 import { createInterface } from 'node:readline';
-import { join } from 'node:path';
+import { knowledgeDbPath } from './lib/paths.ts';
 import { loadConfig } from './lib/config.ts';
 import { openStore, type Store } from './lib/store.ts';
 import { createTools } from './lib/tools.ts';
@@ -18,7 +18,7 @@ export interface Server {
 
 export function createServer(projectRoot: string): Server {
   const config = loadConfig(projectRoot);
-  const store = openStore(join(projectRoot, '.newton', 'knowledge.db'));
+  const store = openStore(knowledgeDbPath(projectRoot));
   const tools = createTools({ store, projectRoot, knowledge: config.knowledge });
   const dispatch = createDispatcher(tools, SERVER_INFO);
 

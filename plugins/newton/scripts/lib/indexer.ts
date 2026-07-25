@@ -1,11 +1,12 @@
 import { readFileSync, statSync, readdirSync, existsSync } from 'node:fs';
 import type { Dirent, Stats } from 'node:fs';
-import { join } from 'node:path';
+import { join, matchesGlob } from 'node:path';
 import { createHash } from 'node:crypto';
 import type { KnowledgeConfig } from './config.ts';
 import { extractFrontmatter } from './frontmatter.ts';
 import { loadPlanDir, PlanValidationError } from './plan.ts';
 import { chunkText } from './chunk.ts';
+import { specsDir } from './paths.ts';
 import {
   type Store, getFile, upsertFile, deleteFile, listFilePaths, replaceChunks,
   upsertEntity, deletePlanAndTasks, replaceRelationsFrom, setMeta,
@@ -13,7 +14,7 @@ import {
 } from './store.ts';
 
 const MAX_FILE_BYTES = 1_000_000;
-const SPECS_PREFIX = '.ai/specs/';
+const SPECS_PREFIX = '.newton/specs/'; // relative, posix, trailing slash — indexer-local; paths.ts builds absolute paths only
 
 export interface ReindexSummary {
   scanned: number;
@@ -32,7 +33,7 @@ function hashOf(content: string): string {
   return createHash('sha256').update(content).digest('hex');
 }
 
-function walkFiles(root: string, excludeDirs: string[]): string[] {
+function walkFiles(root: string): string[] {
   const out: string[] = [];
   const stack: string[] = [root];
   while (stack.length > 0) {
@@ -45,7 +46,6 @@ function walkFiles(root: string, excludeDirs: string[]): string[] {
     }
     for (const entry of entries) {
       if (entry.isDirectory()) {
-        if (excludeDirs.includes(entry.name)) continue;
         stack.push(join(dir, entry.name));
       } else if (entry.isFile()) {
         out.push(join(dir, entry.name));
@@ -67,12 +67,21 @@ function specPlanDirName(relPath: string): string | null {
   return rest.slice(0, slash);
 }
 
+function isIncluded(relPath: string, knowledge: KnowledgeConfig): boolean {
+  const included = knowledge.include.some((p) => matchesGlob(relPath, p));
+  const excluded = knowledge.exclude.some((p) => matchesGlob(relPath, p));
+  return included && !excluded;
+}
+
 function candidatePaths(projectRoot: string, knowledge: KnowledgeConfig, onlyPaths: string[]): string[] {
   if (onlyPaths.length > 0) return Array.from(new Set(onlyPaths));
   const all: string[] = [];
-  for (const root of knowledge.roots) {
-    for (const full of walkFiles(join(projectRoot, root), knowledge.exclude_dirs)) {
-      all.push(toPosixRelative(projectRoot, full));
+  for (const full of walkFiles(projectRoot)) {
+    const relPath = toPosixRelative(projectRoot, full);
+    // Decision 11: .newton/specs/** is always a candidate; only paths
+    // outside it obey include/exclude.
+    if (relPath.startsWith(SPECS_PREFIX) || isIncluded(relPath, knowledge)) {
+      all.push(relPath);
     }
   }
   return Array.from(new Set(all));
@@ -85,7 +94,7 @@ function reprocessPlanDir(
   knowledge: KnowledgeConfig,
   summary: ReindexSummary,
 ): void {
-  const absDir = join(projectRoot, '.ai', 'specs', dirName);
+  const absDir = join(specsDir(projectRoot), dirName);
   const relPrefix = `${SPECS_PREFIX}${dirName}/`;
   if (!existsSync(absDir)) {
     summary.skipped.push({
