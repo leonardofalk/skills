@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { estimateTranscript, ASSUMED_CONTEXT_WINDOW_TOKENS } from '../scripts/context-estimate.ts';
@@ -31,7 +31,8 @@ function runHook(input: string): { stdout: string; status: number } {
 
 test('emits a systemMessage warning above the threshold', () => {
   const root = mkdtempSync(join(tmpdir(), 'newton-ctx-root-'));
-  writeFileSync(join(root, 'newton.yml'), 'context_monitor:\n  warn_at: 0.1\n');
+  mkdirSync(join(root, '.newton'), { recursive: true });
+  writeFileSync(join(root, '.newton', 'config.json'), JSON.stringify({ context_monitor: { warn_at: 0.1 } }));
   const path = transcriptOfBytes(100_000); // 25k tokens = 12.5% >= 10%
   const { stdout } = runHook(JSON.stringify({ transcript_path: path, cwd: root }));
   const payload = JSON.parse(stdout);
