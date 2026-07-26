@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, existsSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const SCRIPTS = new URL('../scripts/', import.meta.url).pathname;
 
-function run(script: string, args: string[]): string {
-  return execFileSync(process.execPath, [join(SCRIPTS, script), ...args], { encoding: 'utf8' });
+function run(script: string, args: string[], cwd?: string): string {
+  return execFileSync(process.execPath, [join(SCRIPTS, script), ...args], { encoding: 'utf8', ...(cwd ? { cwd } : {}) });
 }
 
 function buildPlan(): string {
@@ -63,4 +63,54 @@ test('lint blocks a poisoned plan end-to-end', () => {
     () => run('lint-plan.ts', [dir]),
     (e: unknown) => (e as { status: number }).status === 1,
   );
+});
+
+function buildHookedPlan(): { root: string; dir: string; scriptsDir: string } {
+  const root = mkdtempSync(join(tmpdir(), 'newton-e2e-'));
+  const slug = 'e2e-hooked';
+  const dir = join(root, '.newton', 'specs', slug);
+  mkdirSync(dir, { recursive: true });
+  const scriptsDir = join(root, '.newton', 'tmp', 'scripts', slug);
+  mkdirSync(scriptsDir, { recursive: true });
+  const guardScript = join(scriptsDir, 'guard.sh');
+  writeFileSync(guardScript, '#!/bin/sh\necho guard-rail-ok\nexit 0\n');
+  chmodSync(guardScript, 0o755);
+  writeFileSync(join(dir, '000-overview.md'),
+    '---\n' +
+    `plan: ${slug}\n` +
+    'created: 2026-07-22\n' +
+    'status: draft\n' +
+    'tasks: 1\n' +
+    'hooks:\n' +
+    '  before_plan:\n' +
+    `    - uses: script:${guardScript}\n` +
+    '      check: guard rail passes before planning starts\n' +
+    '  after_plan:\n' +
+    '    - uses: skill:report-plan-done\n' +
+    '  before_work:\n' +
+    `    - uses: script:${guardScript}\n` +
+    '      check: guard rail passes before work starts\n' +
+    '  after_work:\n' +
+    '    - uses: skill:report-work-done\n' +
+    '---\n# E2E Hooked\n');
+  writeFileSync(join(dir, '001-alpha.md'),
+    '---\ntask: 1\nslug: alpha\nrequires: []\nstatus: pending\nfiles:\n  - out/alpha.ts\n---\n# T1\n');
+  return { root, dir, scriptsDir };
+}
+
+test('hooked plan under .newton/specs walks lifecycle and cleans up guard rails on done', () => {
+  const { root, dir, scriptsDir } = buildHookedPlan();
+  assert.match(run('lint-plan.ts', [dir]), /plan lint: OK/);
+  assert.equal(existsSync(scriptsDir), true);
+  run('plan-status.ts', [dir, 'overview', 'approved'], root);
+  run('plan-status.ts', [dir, 'overview', 'ready'], root);
+  run('plan-status.ts', [dir, 'overview', 'in_progress'], root);
+  assert.deepEqual(JSON.parse(run('plan-waves.ts', [dir, '--next'])).next, [1]);
+  run('plan-status.ts', [dir, 'task', '1', 'in_progress'], root);
+  run('plan-status.ts', [dir, 'task', '1', 'done'], root);
+  assert.deepEqual(JSON.parse(run('plan-waves.ts', [dir, '--next'])).next, []);
+  assert.equal(existsSync(scriptsDir), true, 'guard-rail scripts must survive until the done transition');
+  run('plan-status.ts', [dir, 'overview', 'done'], root);
+  assert.match(readFileSync(join(dir, '000-overview.md'), 'utf8'), /status: done/);
+  assert.equal(existsSync(scriptsDir), false, 'guard-rail scripts must be removed once the plan reaches done');
 });
