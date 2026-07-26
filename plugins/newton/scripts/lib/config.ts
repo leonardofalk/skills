@@ -24,7 +24,6 @@ export interface HooksConfig {
 export interface NewtonConfig {
   plan: { task_size: { warn_kb: number; fail_kb: number }; rewrite_attempts: number };
   work: { commit_per_task: boolean };
-  context_monitor: { warn_at: number };
   hooks: HooksConfig;
   knowledge: KnowledgeConfig;
 }
@@ -39,7 +38,6 @@ export function defaultConfig(): NewtonConfig {
   return {
     plan: { task_size: { warn_kb: 16, fail_kb: 32 }, rewrite_attempts: 2 },
     work: { commit_per_task: true },
-    context_monitor: { warn_at: 0.5 },
     hooks: { before_plan: [], after_plan: [], before_work: [], after_work: [] },
     knowledge: {
       include: ['**/*'],
@@ -165,7 +163,7 @@ function mergeKnowledge(data: JsonValue, base: KnowledgeConfig): KnowledgeConfig
 
 export function mergeConfig(data: JsonMap): NewtonConfig {
   const config = defaultConfig();
-  checkKeys(data, ['plan', 'work', 'context_monitor', 'hooks', 'knowledge'], '');
+  checkKeys(data, ['plan', 'work', 'hooks', 'knowledge'], '');
 
   if (data.plan !== undefined) {
     const plan = requireMap(data.plan, 'plan');
@@ -191,16 +189,6 @@ export function mergeConfig(data: JsonMap): NewtonConfig {
     if (work.commit_per_task !== undefined) {
       if (typeof work.commit_per_task !== 'boolean') throw new ConfigError('commit_per_task must be a boolean');
       config.work.commit_per_task = work.commit_per_task;
-    }
-  }
-
-  if (data.context_monitor !== undefined) {
-    const monitor = requireMap(data.context_monitor, 'context_monitor');
-    checkKeys(monitor, ['warn_at'], 'context_monitor: ');
-    if (monitor.warn_at !== undefined) {
-      const w = monitor.warn_at;
-      if (typeof w !== 'number' || w <= 0 || w > 1) throw new ConfigError('warn_at must be a number in (0, 1]');
-      config.context_monitor.warn_at = w;
     }
   }
 

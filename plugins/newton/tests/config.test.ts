@@ -15,7 +15,6 @@ test('defaultConfig returns the documented defaults as a fresh object', () => {
   assert.deepEqual(a, {
     plan: { task_size: { warn_kb: 16, fail_kb: 32 }, rewrite_attempts: 2 },
     work: { commit_per_task: true },
-    context_monitor: { warn_at: 0.5 },
     hooks: { before_plan: [], after_plan: [], before_work: [], after_work: [] },
     knowledge: {
       include: ['**/*'],
@@ -51,7 +50,6 @@ test('mergeConfig accepts a full valid map', () => {
   const cfg = mergeConfig({
     plan: { task_size: { warn_kb: 4, fail_kb: 8 }, rewrite_attempts: 1 },
     work: { commit_per_task: false },
-    context_monitor: { warn_at: 0.8 },
     hooks: {
       before_plan: [{ uses: 'script:.newton/tmp/scripts/x/check.ts', continue_on_error: false, check: 'x is valid' }],
       after_plan: [{ uses: 'skill:report' }],
@@ -69,7 +67,6 @@ test('mergeConfig accepts a full valid map', () => {
   });
   assert.equal(cfg.plan.rewrite_attempts, 1);
   assert.equal(cfg.work.commit_per_task, false);
-  assert.equal(cfg.context_monitor.warn_at, 0.8);
   assert.deepEqual(cfg.hooks.before_plan, [
     { uses: 'script:.newton/tmp/scripts/x/check.ts', continue_on_error: false, check: 'x is valid' },
   ]);
@@ -108,8 +105,6 @@ const badCases: Array<[string, object, RegExp]> = [
   ['warn above fail', { plan: { task_size: { warn_kb: 64 } } }, /warn_kb .* must not exceed fail_kb/],
   ['bad rewrite_attempts', { plan: { rewrite_attempts: 0 } }, /rewrite_attempts must be a positive integer/],
   ['bad commit_per_task', { work: { commit_per_task: 'yes' } }, /commit_per_task must be a boolean/],
-  ['warn_at zero', { context_monitor: { warn_at: 0 } }, /warn_at must be a number in \(0, 1\]/],
-  ['warn_at above one', { context_monitor: { warn_at: 1.5 } }, /warn_at must be a number in \(0, 1\]/],
   ['non-map section', { work: 3 }, /work must be a map/],
   ['unknown knowledge key', { knowledge: { wat: 1 } }, /knowledge: unknown key "wat"/],
   ['non-map knowledge', { knowledge: 3 }, /knowledge must be a map/],

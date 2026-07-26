@@ -2,7 +2,7 @@
 task: 1
 slug: remove-context-monitor
 requires: []
-status: pending
+status: done
 effort: low
 files:
   - plugins/newton/hooks/hooks.json

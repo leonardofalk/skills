@@ -146,7 +146,7 @@ deterministic script layer:
 Newton never writes implementation code; dispatched executors do.
 Project-level settings live in `.newton/config.json` at the
 consuming project's root (size budgets, rewrite attempts,
-commit-per-task, context-monitor threshold, hook tiers, and
+commit-per-task, hook tiers, and
 knowledge-corpus glob control).
 
 No `.newton/config.json` file is required —
@@ -166,7 +166,6 @@ at these defaults:
     "rewrite_attempts": 2
   },
   "work": { "commit_per_task": true },
-  "context_monitor": { "warn_at": 0.5 },
   "hooks": {
     "before_plan": [],
     "after_plan": [],

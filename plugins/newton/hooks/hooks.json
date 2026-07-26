@@ -1,16 +1,5 @@
 {
   "hooks": {
-    "PostToolUse": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ${CLAUDE_PLUGIN_ROOT}/scripts/context-estimate.ts"
-          }
-        ]
-      }
-    ],
     "SessionStart": [
       {
         "matcher": "*",
