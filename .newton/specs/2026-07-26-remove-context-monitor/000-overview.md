@@ -1,7 +1,7 @@
 ---
 plan: remove-context-monitor
 created: 2026-07-26
-status: in_progress
+status: done
 tasks: 1
 ---
 
