@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -134,4 +134,22 @@ test('SIGTERM shuts the process down cleanly (exit code 0, no signal-killed exit
   const { code, signal } = await server.stop();
   assert.equal(code, 0);
   assert.equal(signal, null);
+});
+
+test('mcp-server opens its database at .newton/db/knowledge.sqlite under the fixture root, not the old .newton/knowledge.db path', async () => {
+  const root = fixtureRoot();
+  const server = startServer(root);
+  const statusRes = await server.call('tools/call', { name: 'status', arguments: {} });
+  assert.equal((statusRes.result as { isError: boolean }).isError, false);
+  assert.equal(
+    existsSync(join(root, '.newton', 'db', 'knowledge.sqlite')),
+    true,
+    'expected .newton/db/knowledge.sqlite to exist once the store is opened',
+  );
+  assert.equal(
+    existsSync(join(root, '.newton', 'knowledge.db')),
+    false,
+    'the pre-migration .newton/knowledge.db path must not be (re)created',
+  );
+  await server.stop();
 });
