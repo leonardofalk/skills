@@ -1,6 +1,6 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "ai-marketplace",
+  "name": "skills",
   "description": "Leonardo's personal Claude Code plugin marketplace",
   "owner": {
     "name": "Leonardo",

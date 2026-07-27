@@ -1,4 +1,5 @@
 {
+  "name": "skills",
   "type": "module",
   "scripts": {
     "validate": "node scripts/validate-marketplaces.ts",
