@@ -2,10 +2,12 @@
 name: plan
 description: Use when an approved Newton overview exists and task files must be written — fans out one writer subagent per task (always), auto-verifies with deterministic lint plus per-task verifier agents, runs before_plan/after_plan hooks and guard-rail generation, and flips the plan to ready. Never writes implementation code.
 model: sonnet
-effort: high
-author: Leonardo <leonardo.falk@hotmail.com>
-created_at: 2026-07-19
-updated_at: 2026-07-19
+effort: xhigh
+allowed-tools: Read
+metadata:
+  author: Leonardo <leonardo.falk@hotmail.com>
+  created_at: 2026-07-19
+  updated_at: 2026-07-19
 ---
 
 # Newton Plan

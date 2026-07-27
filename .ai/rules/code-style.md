@@ -2,4 +2,5 @@
 - Every skill must split non deterministic content into small references/ and load dynamically if needed.
 - Every skill must have model and effort set in its metadata accordingly to their needs.
 - Every skill must have metadata set to have author and created_at, updated_at dates.
-- Every plugin metadata must be up to date with `.claude-plugin/marketplace.json` and its own `plugins/<plugin_name>/.claude-plugin/plugin.json`
+- Every plugin metadata must be up to date with `.claude-plugin/marketplace.json` and its own `plugins/<plugin_name>/.claude-plugin/plugin.json` manifest for Claude Code.
+- Every plugin metadata must be up to date with `.agents/plugins/marketplace.json` and its own `plugins/<plugin_name>/.codex-plugin/plugin.json` manifest for Codex.

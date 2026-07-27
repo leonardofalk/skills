@@ -1,0 +1,32 @@
+{
+  "name": "newton",
+  "description": "Planning framework: interview → fan-out plan writing → verification → delivery orchestration. Newton never writes implementation code; dispatched executors do. Includes a knowledge-retrieval MCP server (newton-knowledge) grounding brainstorm/plan in indexed repo code, docs, and prior plans.",
+  "version": "0.3.0",
+  "author": {
+    "name": "Leonardo",
+    "email": "leonardo.falk@hotmail.com"
+  },
+  "license": "UNLICENSED",
+  "skills": "./skills/",
+  "mcpServers": {
+    "newton-knowledge": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--no-warnings", "./scripts/mcp-server.ts"],
+      "cwd": "."
+    }
+  },
+  "interface": {
+    "displayName": "Newton",
+    "shortDescription": "Plan and deliver multi-step coding work with Newton.",
+    "longDescription": "Newton interviews for scope, writes verified task plans, orchestrates delivery waves, and includes a knowledge-retrieval MCP server for grounded context.",
+    "developerName": "Leonardo",
+    "category": "Productivity",
+    "capabilities": ["Interactive", "Write"],
+    "defaultPrompt": [
+      "Brainstorm a Newton plan for this change.",
+      "Write task files for the approved Newton plan.",
+      "Deliver the ready Newton plan."
+    ]
+  }
+}

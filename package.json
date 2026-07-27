@@ -1,4 +1,10 @@
 {
+  "type": "module",
+  "scripts": {
+    "validate": "node scripts/validate-marketplaces.ts",
+    "test": "node --test --experimental-test-coverage --test-coverage-include='plugins/newton/scripts/lib/**' --test-coverage-lines=95 --test-coverage-functions=95 \"plugins/newton/tests/*.test.ts\"",
+    "hooks": "git config core.hooksPath scripts/hooks && chmod +x scripts/hooks/pre-commit"
+  },
   "devDependencies": {
     "@tsconfig/node-ts": "^23.6.4",
     "@tsconfig/node26": "^26.0.0",

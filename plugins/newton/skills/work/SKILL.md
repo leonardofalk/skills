@@ -3,9 +3,11 @@ name: work
 description: Use when a Newton plan is ready and its tasks must be delivered — computes dispatch waves from the DAG, runs executor subagents in parallel bracketed by once-per-run before_work/after_work hooks and guard-rail regeneration, isolates failures (block dependents, keep independent branches running), commits per task, and reports once at the end. The orchestrator never writes implementation code.
 model: sonnet
 effort: medium
-author: Leonardo <leonardo.falk@hotmail.com>
-created_at: 2026-07-19
-updated_at: 2026-07-19
+allowed-tools: Read
+metadata:
+  author: Leonardo <leonardo.falk@hotmail.com>
+  created_at: 2026-07-19
+  updated_at: 2026-07-19
 ---
 
 # Newton Work

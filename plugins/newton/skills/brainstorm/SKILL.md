@@ -2,10 +2,12 @@
 name: brainstorm
 description: Use when starting any new feature, initiative or plan — interviews the user one question at a time with recommended answers, walks the design tree, and produces an approved Newton plan overview (000-overview.md) with lifecycle hooks and custom executors captured. Never writes implementation code or task files.
 model: opus
-effort: high
-author: Leonardo <leonardo.falk@hotmail.com>
-created_at: 2026-07-19
-updated_at: 2026-07-19
+effort: xhigh
+allowed-tools: Read
+metadata:
+  author: Leonardo <leonardo.falk@hotmail.com>
+  created_at: 2026-07-19
+  updated_at: 2026-07-26
 ---
 
 # Newton Brainstorm

@@ -3,8 +3,9 @@
 .claude/.headroom*
 CLAUDE.local.md
 .tokensave
-.newton/tmp/
-.newton/db/
+.newton
+!.newton/config.json
+.codex
 
 # node
 node_modules
