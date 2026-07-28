@@ -22,3 +22,8 @@ export function guardrailScriptsDir(projectRoot: string, planSlug: string): stri
 export function knowledgeDbPath(projectRoot: string): string {
   return join(projectRoot, NEWTON_DIR, 'db', 'knowledge.sqlite');
 }
+
+/** Project-root `.gitignore`, patched (not owned) by Newton — lives outside `.newton/`. */
+export function gitignoreFile(projectRoot: string): string {
+  return join(projectRoot, '.gitignore');
+}

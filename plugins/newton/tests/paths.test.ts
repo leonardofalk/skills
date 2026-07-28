@@ -6,6 +6,7 @@ import {
   configFile,
   guardrailScriptsDir,
   knowledgeDbPath,
+  gitignoreFile,
 } from '../scripts/lib/paths.ts';
 
 const ROOT = '/repo';
@@ -31,6 +32,10 @@ test('guardrailScriptsDir uses a different directory per plan slug', () => {
 
 test('knowledgeDbPath points at .newton/db/knowledge.sqlite under the project root', () => {
   assert.equal(knowledgeDbPath(ROOT), join(ROOT, '.newton', 'db', 'knowledge.sqlite'));
+});
+
+test('gitignoreFile points at .gitignore directly under project root, not under .newton', () => {
+  assert.equal(gitignoreFile(ROOT), join(ROOT, '.gitignore'));
 });
 
 test('every builder is rooted under a different projectRoot when given one', () => {
