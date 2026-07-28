@@ -1,0 +1,40 @@
+{
+  "plan": {
+    "task_size": { "warn_kb": 20, "fail_kb": 32 },
+    "rewrite_attempts": 2
+  },
+  "work": { "commit_per_task": true },
+  "hooks": {
+    "before_plan": [],
+    "after_plan": [
+      {
+        "uses": "skill:/codex:review",
+        "continue_on_error": false,
+        "check": "review the plan and output a list of issues if any are found"
+      }
+    ],
+    "before_work": [],
+    "after_work": [
+      {
+        "uses": "skill:/codex:review",
+        "continue_on_error": false,
+        "check": "review the current staged files and produce a list of issues that should be fixed before committing"
+      }
+    ]
+  },
+  "knowledge": {
+    "include": ["**/*"],
+    "exclude": [
+      "node_modules/**",
+      ".git/**",
+      ".newton/tmp/**",
+      ".newton/db/**",
+      "dist/**",
+      "build/**"
+    ],
+    "chunk_lines": 60,
+    "chunk_overlap": 10,
+    "default_top_k": 8,
+    "auto_recall": "phase"
+  }
+}

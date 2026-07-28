@@ -3,10 +3,12 @@
 .claude/.headroom*
 CLAUDE.local.md
 .tokensave
-.newton
-!.newton/config.json
 .codex
 
 # node
 node_modules
 .tool-versions
+
+# newton
+.newton/**
+!.newton/config.json
