@@ -1,0 +1,10 @@
+{
+  "name": "lgtm",
+  "description": "Review GitHub PRs using five parallel agents scoring against spec, security, quality, patterns, performance — computes deterministic confidence score and submits atomic review.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Leonardo",
+    "email": "leonardo.falk@hotmail.com"
+  },
+  "license": "UNLICENSED"
+}
