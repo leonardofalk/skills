@@ -1,0 +1,5 @@
+{
+  "name": "lgtm-plugin-scripts",
+  "private": true,
+  "type": "module"
+}

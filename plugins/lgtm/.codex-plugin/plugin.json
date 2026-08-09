@@ -1,0 +1,24 @@
+{
+  "name": "lgtm",
+  "description": "Review GitHub PRs using five parallel agents scoring against spec, security, quality, patterns, performance — computes deterministic confidence score and submits atomic review.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Leonardo",
+    "email": "leonardo.falk@hotmail.com"
+  },
+  "license": "UNLICENSED",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "LGTM",
+    "shortDescription": "Deterministic GitHub PR review using parallel agents.",
+    "longDescription": "Scores PRs against spec, security, quality, patterns, and performance using five parallel criterion agents. Submits atomic review carrying line-anchored inline comments and approval verdict based on score and critical/high findings.",
+    "developerName": "Leonardo",
+    "category": "Productivity",
+    "capabilities": ["Interactive", "Write"],
+    "defaultPrompt": [
+      "Review this GitHub PR using LGTM.",
+      "Score the PR and submit a review.",
+      "Check if the PR meets spec and quality gates."
+    ]
+  }
+}
