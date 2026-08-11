@@ -10,5 +10,5 @@ node_modules
 .tool-versions
 
 # newton
-.newton/**
-!.newton/config.json
+.newton/tmp/
+.newton/db/
