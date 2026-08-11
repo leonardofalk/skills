@@ -9,6 +9,7 @@
   "devDependencies": {
     "@tsconfig/node-ts": "^23.6.4",
     "@tsconfig/node26": "^26.0.0",
-    "@types/node": "^26.1.1"
+    "@types/node": "^26.1.1",
+    "yaml": "^2.9.0"
   }
 }

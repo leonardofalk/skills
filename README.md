@@ -90,14 +90,52 @@ reach the terminal unmodified. Once every Claude manifest passes, it
 validates the Codex marketplace manifest and every plugin's
 `.codex-plugin/plugin.json` (schema, contract paths, shared metadata
 against the Claude manifest), collecting and reporting all Codex
-errors together rather than stopping at the first one.
+errors together rather than stopping at the first one. Finally, it
+validates Hermes `plugin.yaml` manifests for each plugin (required
+fields, kind, semver, skills/hooks/mcp_servers paths).
 
-## Testing
+## Hermes Plugin Compatibility
+
+This marketplace also serves as a **Hermes plugin marketplace**. Each plugin includes a `plugin.yaml` manifest that Hermes' plugin installer understands.
+
+### Hermes Installation
 
 ```bash
-npm run test
+# Install plugins directly
+hermes plugins install leonardofalk/skills/plugins/newton
+hermes plugins install leonardofalk/skills/plugins/lgtm
+
+# Enable and restart gateway
+hermes plugins enable newton
+hermes plugins enable lgtm
+hermes gateway restart
 ```
 
+### Skills Hub (GitHub Tap)
+
+Add this repo as a skill tap to browse/install individual skills:
+
+```bash
+hermes skills tap add leonardofalk/skills
+hermes skills browse --source github
+hermes skills install newton-init
+```
+
+### Well-Known Endpoint (Direct URL)
+
+Install skills directly without adding a tap:
+
+```bash
+hermes skills install well-known:https://raw.githubusercontent.com/leonardofalk/skills/main/.well-known/skills/newton-init
+```
+
+## Adding a future plugin
+
+1. Create a new `plugins/<name>/` directory with its own
+   `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and `plugin.yaml`.
+2. Add a new entry for it in the root `.claude-plugin/marketplace.json`
+   and `.agents/plugins/marketplace.json`.
+3. Run `npm run validate` to confirm all three manifests are valid.
 Runs Newton's unit/integration suite via `node --test` (Node ≥ 24,
 native TypeScript type stripping) with a ≥95% line/function coverage
 gate over `plugins/newton/scripts/lib/`.

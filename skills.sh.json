@@ -1,0 +1,7 @@
+{
+  "$schema": "https://skills.sh/schemas/skills.sh.schema.json",
+  "groupings": [
+    { "title": "Planning & Orchestration", "skills": ["newton-init", "newton-brainstorm", "newton-plan", "newton-work"] },
+    { "title": "Code Review", "skills": ["lgtm-review"] }
+  ]
+}

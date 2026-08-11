@@ -1,0 +1,11 @@
+name: lgtm
+version: 0.1.0
+description: "Review GitHub PRs using five parallel agents scoring against spec, security, quality, patterns, performance — computes deterministic confidence score and submits atomic review."
+author:
+  name: Leonardo
+  email: leonardo.falk@hotmail.com
+license: UNLICENSED
+manifest_version: 1
+kind: standalone
+skills:
+  - ./skills/review

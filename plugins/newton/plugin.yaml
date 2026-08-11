@@ -1,0 +1,22 @@
+name: newton
+version: 0.4.0
+description: "Planning framework: interview → fan-out plan writing → verification → delivery orchestration. Includes a knowledge-retrieval MCP server (newton-knowledge) grounding brainstorm/plan in indexed repo code, docs, and prior plans."
+author:
+  name: Leonardo
+  email: leonardo.falk@hotmail.com
+license: UNLICENSED
+manifest_version: 1
+kind: standalone
+skills:
+  - ./skills/init
+  - ./skills/brainstorm
+  - ./skills/plan
+  - ./skills/work
+hooks:
+  - ./hooks/hooks.json
+mcp_servers:
+  newton-knowledge:
+    command: node
+    args: ["--no-warnings", "./scripts/mcp-server.ts"]
+    cwd: .
+    transport: stdio

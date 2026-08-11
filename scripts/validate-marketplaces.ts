@@ -10,7 +10,12 @@ const ROOT_DIR = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const INSTALL_POLICIES = new Set(['NOT_AVAILABLE', 'AVAILABLE', 'INSTALLED_BY_DEFAULT']);
 const AUTH_POLICIES = new Set(['ON_INSTALL', 'ON_USE']);
 const SEMVER_PATTERN =
-  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+
+// Hermes plugin manifest schema
+const HERMES_PLUGIN_KINDS = new Set(['standalone', 'model-provider', 'platform', 'dashboard']);
+const HERMES_MANIFEST_VERSION = 1;
+const HERMES_REQUIRED_FIELDS = ['name', 'version', 'description', 'author', 'license', 'manifest_version', 'kind'] as const;
 
 function isObject(value: JsonValue | undefined): value is JsonMap {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -472,7 +477,167 @@ function validateCodexManifests(pluginNames: string[]): string[] {
   return errors;
 }
 
-export function main(): number {
+function validateHermesPluginManifest(errors: string[], pluginName: string, manifest: JsonMap, manifestPath: string): void {
+  const pluginRoot = join(ROOT_DIR, 'plugins', pluginName);
+  
+  // Check required fields
+  for (const field of HERMES_REQUIRED_FIELDS) {
+    if (manifest[field] === undefined) {
+      errors.push(`${manifestPath} missing required field: ${field}`);
+    }
+  }
+  
+  // Validate manifest_version
+  if (manifest.manifest_version !== undefined) {
+    if (typeof manifest.manifest_version !== 'number' || manifest.manifest_version !== HERMES_MANIFEST_VERSION) {
+      errors.push(`${manifestPath}.manifest_version must be ${HERMES_MANIFEST_VERSION}`);
+    }
+  }
+  
+  // Validate kind
+  if (manifest.kind !== undefined) {
+    if (typeof manifest.kind !== 'string' || !HERMES_PLUGIN_KINDS.has(manifest.kind)) {
+      errors.push(`${manifestPath}.kind must be one of: ${Array.from(HERMES_PLUGIN_KINDS).join(', ')}`);
+    }
+  }
+  
+  // Validate name matches directory
+  if (manifest.name !== undefined && manifest.name !== pluginName) {
+    errors.push(`${manifestPath}.name must match plugin directory ${pluginName}`);
+  }
+  
+  // Validate version is semver
+  if (manifest.version !== undefined) {
+    if (typeof manifest.version !== 'string' || !SEMVER_PATTERN.test(manifest.version)) {
+      errors.push(`${manifestPath}.version must be strict semver`);
+    }
+  }
+  
+  // Validate author object
+  if (manifest.author !== undefined) {
+    if (!isObject(manifest.author)) {
+      errors.push(`${manifestPath}.author must be an object`);
+    } else {
+      if (typeof manifest.author.name !== 'string' || manifest.author.name.trim() === '') {
+        errors.push(`${manifestPath}.author.name must be a non-empty string`);
+      }
+      if (manifest.author.email !== undefined && (typeof manifest.author.email !== 'string' || manifest.author.email.trim() === '')) {
+        errors.push(`${manifestPath}.author.email must be a non-empty string when present`);
+      }
+    }
+  }
+  
+  // Validate license
+  if (manifest.license !== undefined && (typeof manifest.license !== 'string' || manifest.license.trim() === '')) {
+    errors.push(`${manifestPath}.license must be a non-empty string`);
+  }
+  
+  // Validate skills array if present
+  if (manifest.skills !== undefined) {
+    if (!Array.isArray(manifest.skills)) {
+      errors.push(`${manifestPath}.skills must be an array`);
+    } else {
+      for (const [index, skillPath] of manifest.skills.entries()) {
+        if (typeof skillPath !== 'string') {
+          errors.push(`${manifestPath}.skills[${index}] must be a string`);
+          continue;
+        }
+        const absolutePath = join(pluginRoot, skillPath);
+        if (!existsSync(absolutePath)) {
+          errors.push(`${manifestPath}.skills[${index}] points to missing path: ${skillPath}`);
+        }
+      }
+    }
+  }
+  
+  // Validate hooks array if present
+  if (manifest.hooks !== undefined) {
+    if (!Array.isArray(manifest.hooks)) {
+      errors.push(`${manifestPath}.hooks must be an array`);
+    } else {
+      for (const [index, hookPath] of manifest.hooks.entries()) {
+        if (typeof hookPath !== 'string') {
+          errors.push(`${manifestPath}.hooks[${index}] must be a string`);
+          continue;
+        }
+        const absolutePath = join(pluginRoot, hookPath);
+        if (!existsSync(absolutePath)) {
+          errors.push(`${manifestPath}.hooks[${index}] points to missing path: ${hookPath}`);
+        }
+      }
+    }
+  }
+  
+  // Validate mcp_servers if present
+  if (manifest.mcp_servers !== undefined) {
+    if (!isObject(manifest.mcp_servers)) {
+      errors.push(`${manifestPath}.mcp_servers must be an object`);
+    } else {
+      for (const [serverName, serverConfig] of Object.entries(manifest.mcp_servers)) {
+        if (!isObject(serverConfig)) {
+          errors.push(`${manifestPath}.mcp_servers.${serverName} must be an object`);
+          continue;
+        }
+        if (serverConfig.command !== undefined && (typeof serverConfig.command !== 'string' || serverConfig.command.trim() === '')) {
+          errors.push(`${manifestPath}.mcp_servers.${serverName}.command must be a non-empty string`);
+        }
+        if (serverConfig.args !== undefined && (!Array.isArray(serverConfig.args) || !serverConfig.args.every((arg: JsonValue) => typeof arg === 'string'))) {
+          errors.push(`${manifestPath}.mcp_servers.${serverName}.args must be an array of strings`);
+        }
+        if (serverConfig.cwd !== undefined && (typeof serverConfig.cwd !== 'string' || serverConfig.cwd.trim() === '')) {
+          errors.push(`${manifestPath}.mcp_servers.${serverName}.cwd must be a non-empty string`);
+        }
+        if (serverConfig.transport !== undefined && !['stdio', 'streamable_http'].includes(serverConfig.transport)) {
+          errors.push(`${manifestPath}.mcp_servers.${serverName}.transport must be 'stdio' or 'streamable_http'`);
+        }
+      }
+    }
+  }
+}
+
+async function validateHermesManifests(pluginNames: string[]): Promise<string[]> {
+  console.log('Validating Hermes plugin manifests...');
+  const errors: string[] = [];
+  let yaml: any;
+  
+  try {
+    yaml = await import('yaml');
+  } catch (e) {
+    errors.push('yaml package not available - cannot validate plugin.yaml files');
+    return errors;
+  }
+  
+  for (const pluginName of pluginNames) {
+    const manifestPath = posix.join('plugins', pluginName, 'plugin.yaml');
+    const absolutePath = join(ROOT_DIR, 'plugins', pluginName, 'plugin.yaml');
+    
+    if (!existsSync(absolutePath)) {
+      // Optional: warn but don't fail - plugin.yaml is optional for Hermes compatibility
+      console.log(`  [info] ${pluginName}: no plugin.yaml found (optional)`);
+      continue;
+    }
+    
+    let manifest: JsonMap;
+    try {
+      const content = readFileSync(absolutePath, 'utf8');
+      manifest = yaml.parse(content) as JsonMap;
+    } catch (e) {
+      errors.push(`${manifestPath} must contain valid YAML: ${(e as Error).message}`);
+      continue;
+    }
+    
+    if (!isObject(manifest)) {
+      errors.push(`${manifestPath} must contain a YAML object`);
+      continue;
+    }
+    
+    validateHermesPluginManifest(errors, pluginName, manifest, manifestPath);
+  }
+  
+  return errors;
+}
+
+export async function main(): Promise<number> {
   const pluginNames = readdirSync(join(ROOT_DIR, 'plugins'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
@@ -481,10 +646,17 @@ export function main(): number {
   const claudeExitCode = validateClaudeManifests(pluginNames);
   if (claudeExitCode !== 0) return claudeExitCode;
 
-  const errors = validateCodexManifests(pluginNames);
-  if (errors.length > 0) {
+  const codexErrors = validateCodexManifests(pluginNames);
+  if (codexErrors.length > 0) {
     console.error('Codex marketplace validation failed:');
-    for (const error of errors) console.error(`- ${error}`);
+    for (const error of codexErrors) console.error(`- ${error}`);
+    return 1;
+  }
+
+  const hermesErrors = await validateHermesManifests(pluginNames);
+  if (hermesErrors.length > 0) {
+    console.error('Hermes plugin manifest validation failed:');
+    for (const error of hermesErrors) console.error(`- ${error}`);
     return 1;
   }
 
@@ -492,4 +664,9 @@ export function main(): number {
   return 0;
 }
 
-if (import.meta.main) process.exit(main());
+if (import.meta.main) {
+  main().then(code => process.exit(code)).catch(e => {
+    console.error(e);
+    process.exit(1);
+  });
+}
