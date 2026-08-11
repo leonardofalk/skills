@@ -26,6 +26,16 @@
       },
       "category": "productivity",
       "source": "./plugins/lgtm"
+    },
+    {
+      "name": "synapse",
+      "description": "Autonomous demand-to-PR orchestrator: intake a GitHub issue or ad-hoc request, brainstorm and delegate the build to Newton, open a non-draft PR, and run a bounded two-agent self-review loop before human merge.",
+      "author": {
+        "name": "Leonardo",
+        "email": "leonardo.falk@hotmail.com"
+      },
+      "category": "productivity",
+      "source": "./plugins/synapse"
     }
   ]
 }
