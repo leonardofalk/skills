@@ -1,0 +1,14 @@
+name: synapse
+version: 0.1.0
+description: "Autonomous demand-to-PR orchestrator: intake a GitHub issue or ad-hoc request, brainstorm and delegate the build to Newton, open a non-draft PR, and run a bounded two-agent self-review loop before human merge."
+author:
+  name: Leonardo
+  email: leonardo.falk@hotmail.com
+license: UNLICENSED
+manifest_version: 1
+kind: standalone
+skills:
+  - ./skills/intake
+  - ./skills/brainstorm
+  - ./skills/ship
+  - ./skills/run

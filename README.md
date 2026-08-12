@@ -104,10 +104,12 @@ This marketplace also serves as a **Hermes plugin marketplace**. Each plugin inc
 # Install plugins directly
 hermes plugins install leonardofalk/skills/plugins/newton
 hermes plugins install leonardofalk/skills/plugins/lgtm
+hermes plugins install leonardofalk/skills/plugins/synapse
 
 # Enable and restart gateway
 hermes plugins enable newton
 hermes plugins enable lgtm
+hermes plugins enable synapse
 hermes gateway restart
 ```
 

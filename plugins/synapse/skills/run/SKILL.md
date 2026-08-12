@@ -1,6 +1,6 @@
 ---
 name: run
-description: Use as Synapse's human-facing entry point when a raw GitHub issue reference or search query needs to become a promoted (or escalated) pull request end-to-end with no human answering questions along the way — resolves the input via synapse:intake, then runs synapse:brainstorm followed by synapse:ship sequentially over every resulting DemandItem, never in parallel, since synapse:ship checks out a branch and opens a PR in the current working directory, and produces one consolidated report covering every outcome: promoted, escalated, ship-refused, or nothing to do.
+description: Use as Synapse's human-facing entry point when a raw GitHub issue reference or search query needs to become a promoted (or escalated) pull request end-to-end with no human answering questions along the way — resolves the input via synapse:intake, then runs synapse:brainstorm followed by synapse:ship sequentially over every resulting DemandItem, never in parallel, since synapse:ship checks out a branch and opens a PR in the current working directory, and produces one consolidated report covering every outcome — promoted, escalated, ship-refused, or nothing to do.
 model: sonnet
 effort: medium
 allowed-tools: Read
