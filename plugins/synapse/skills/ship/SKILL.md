@@ -7,24 +7,18 @@ allowed-tools: Read, Bash, Agent
 metadata:
   author: Leonardo <leonardo.falk@hotmail.com>
   created_at: 2026-08-09
-  updated_at: 2026-08-09
+  updated_at: 2026-08-12
 ---
 
 # Synapse Ship
 
-Turn one approved plan directory into a promoted (non-draft) pull request, or a draft PR plus human escalation. Never merge — always a human action, gated by required-approval branch protection (Decision 14). Never submit `REQUEST_CHANGES` — only `APPROVE` or `COMMENT`, whichever `aggregate.ts` returns.
+Turn one approved plan directory into a promoted (non-draft) pull request, or a draft PR plus human escalation. Never merge — always a human action, unconditionally (Non-goals: Auto-merge), regardless of whether the target repo has required-approval branch protection configured (Decision 14, revised 2026-08-12 — see `.newton/specs/2026-08-12-synapse-branch-protection-policy`). When protection *is* configured, GitHub's own same-identity restriction (Decision 13) additionally forces a second human's approval before merge is even possible. Never submit `REQUEST_CHANGES` — only `APPROVE` or `COMMENT`, whichever `aggregate.ts` returns.
 
 Set `PLAN_DIR` to the plan directory you were given — its `000-overview.md` must already have `status: approved` (task 8's sole output; your only input, never a second one). Set `LGTM` to `${CLAUDE_PLUGIN_ROOT}/../lgtm` and `NEWTON` to `${CLAUDE_PLUGIN_ROOT}/../newton` — siblings under `plugins/` (Decision 1).
 
-## Entry Gate (refuse loudly if it fails)
-
-`node ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.ts`
-
-Exit 0 → continue. Nonzero → relay stderr verbatim and stop, exactly as `lgtm:review`'s own entry gate runs `preflight.ts` first. `synapse:intake` already ran this same check before brainstorming started; re-check it here rather than assume it still holds.
-
 ## Pipeline
 
-1. **Branch and draft PR.** `newton:work` never creates a branch, pushes, or opens a PR (see Hard Gates) — do all three now, before step 3. Read `PLAN_DIR/000-overview.md`'s `## Goal` section; set `BRANCH` to `synapse/<PLAN_DIR-basename>` — unstripped (e.g. `synapse/2026-08-09-synapse-orchestrator`, never `synapse/synapse-orchestrator`) so it stays unique across differently-dated plans. Use the `## Goal` section's first line, trimmed, as the PR title, and write the full `## Goal` text plus a trailing `\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)` line to a temp file for `--body-file`. Then, in order:
+1. **Branch and draft PR.** `newton:work` never creates a branch, pushes, or opens a PR (see Hard Gates) — do all three now, before step 3. Read `PLAN_DIR/000-overview.md`'s `## Goal` section; set `BRANCH` to `feature/<PLAN_DIR-basename>` — unstripped (e.g. `feature/2026-08-09-synapse-orchestrator`, never `feature/synapse-orchestrator`) so it stays unique across differently-dated plans. Use the `## Goal` section's first line, trimmed, as the PR title, and write the full `## Goal` text plus a trailing `\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)` line to a temp file for `--body-file`. Then, in order:
    - `git checkout <default-branch> && git pull` (`<default-branch>`
      from `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`)
    - `git checkout -b $BRANCH`
@@ -62,6 +56,5 @@ Exit 0 → continue. Nonzero → relay stderr verbatim and stop, exactly as `lgt
 
 - Never merge, never run `gh pr merge` — always a human action (Non-goals: Auto-merge).
 - Never submit `REQUEST_CHANGES` at any score — only `APPROVE` or `COMMENT`, whichever `aggregate.ts` returned.
-- Never skip the entry gate, never proceed after a `preflight.ts` refusal.
 - Never modify `newton:plan`, `newton:work`, `newton:brainstorm`, or any `lgtm` script/charter to make a round pass (Decision 7).
 - Never invoke `lgtm/scripts/submit-review.ts` directly — always through `self-review.ts` (task 9), which owns the self-approval fallback GitHub's HTTP 422 requires (Decision 13).
