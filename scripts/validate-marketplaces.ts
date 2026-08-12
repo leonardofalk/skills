@@ -595,7 +595,7 @@ function validateHermesPluginManifest(errors: string[], pluginName: string, mani
   }
 }
 
-async function validateHermesManifests(pluginNames: string[]): Promise<string[]> {
+export async function validateHermesManifests(pluginNames: string[]): Promise<string[]> {
   console.log('Validating Hermes plugin manifests...');
   const errors: string[] = [];
   let yaml: any;

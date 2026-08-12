@@ -121,14 +121,6 @@ hermes skills browse --source github
 hermes skills install newton-init
 ```
 
-### Well-Known Endpoint (Direct URL)
-
-Install skills directly without adding a tap:
-
-```bash
-hermes skills install well-known:https://raw.githubusercontent.com/leonardofalk/skills/main/.well-known/skills/newton-init
-```
-
 ## Adding a future plugin
 
 1. Create a new `plugins/<name>/` directory with its own
