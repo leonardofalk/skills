@@ -1,6 +1,5 @@
 import { resolveOne, defaultGhRunner, type GhRunner } from './lib/github-issue.ts';
 import { resolveMany } from './lib/github-query.ts';
-import { runPreflightChecks } from './preflight.ts';
 import type { DemandItem, DemandSource } from './lib/types.ts';
 
 export interface IntakeResult {
@@ -17,19 +16,16 @@ function isSingleIssueRef(input: string): boolean {
 }
 
 /**
- * Gates on Decision 14's branch-protection preflight, then resolves `input`
- * into one or more DemandItems: a single issue reference (bare number,
- * "owner/repo#N", or a github.com issue URL) via resolveOne, or a GitHub
- * search query via resolveMany. Threading the same `gh` runner into
- * runPreflightChecks and both adapters is what makes runPreflightChecks
- * swappable in tests -- there is no separate injection point for it.
+ * Resolves `input` into one or more DemandItems: a single issue reference
+ * (bare number, "owner/repo#N", or a github.com issue URL) via resolveOne,
+ * or a GitHub search query via resolveMany. Branch-protection status is not
+ * checked here: Decision 14, which used to gate this on required-approval
+ * branch protection, was revised 2026-08-12 (see
+ * .newton/specs/2026-08-12-synapse-branch-protection-policy) -- Synapse
+ * always branches off the default branch and opens a PR regardless, and
+ * never merges autonomously either way.
  */
 export async function runIntake(input: string, gh?: GhRunner): Promise<IntakeResult> {
-  const preflight = await runPreflightChecks(gh);
-  if (!preflight.ok) {
-    throw new Error(preflight.message);
-  }
-
   const demandSource: DemandSource = {
     resolveOne: (ref) => resolveOne(ref, gh),
     resolveMany: (query) => resolveMany(query, gh),

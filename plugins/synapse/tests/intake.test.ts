@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import type { GhResult, GhRunner } from '../scripts/lib/github-issue.ts';
 import { runIntake, main } from '../scripts/intake.ts';
 
-const REPO_VIEW_JSON = JSON.stringify({ nameWithOwner: 'acme/widgets', defaultBranchRef: { name: 'main' } });
-const PROTECTION_JSON = JSON.stringify({ required_pull_request_reviews: { required_approving_review_count: 1 } });
+const REPO_VIEW_JSON = JSON.stringify({ nameWithOwner: 'acme/widgets' });
 const ISSUE_VIEW_JSON = JSON.stringify({
   title: 'Add dark mode toggle',
   body: 'Users have asked for a dark mode toggle in settings.',
@@ -46,33 +45,15 @@ function recordingGh(respond: (args: string[]) => GhResult): { gh: GhRunner; cal
 
 const happyRoutes = (args: string[]): GhResult => {
   if (args[0] === 'repo' && args[1] === 'view') return ok(REPO_VIEW_JSON);
-  if (args[0] === 'api') return ok(PROTECTION_JSON);
   if (args[0] === 'issue' && args[1] === 'view') return ok(ISSUE_VIEW_JSON);
   if (args[0] === 'issue' && args[1] === 'list') return ok(ISSUE_LIST_JSON);
   return { code: 1, stdout: '', stderr: `unexpected gh invocation: ${args.join(' ')}` };
 };
 
-test('main returns 1, writes the preflight refusal to stderr, and never calls gh issue view/list', async () => {
-  const { gh, calls } = recordingGh((args) => {
-    if (args[0] === 'repo' && args[1] === 'view') return ok(REPO_VIEW_JSON);
-    if (args[0] === 'api') return { code: 1, stdout: '', stderr: 'HTTP 404: Branch not protected' };
-    return { code: 1, stdout: '', stderr: `unexpected gh invocation: ${args.join(' ')}` };
-  });
-  const chunks: string[] = [];
-  const originalWrite = process.stderr.write.bind(process.stderr);
-  process.stderr.write = ((chunk: string) => { chunks.push(String(chunk)); return true; }) as typeof process.stderr.write;
-  try {
-    const code = await main(['42'], gh);
-    assert.equal(code, 1);
-    assert.equal(chunks.length, 1);
-    assert.match(chunks[0], /required-approval branch protection/);
-  } finally {
-    process.stderr.write = originalWrite;
-  }
-  assert.deepEqual(calls, [
-    ['repo', 'view', '--json', 'nameWithOwner,defaultBranchRef'],
-    ['api', 'repos/acme/widgets/branches/main/protection'],
-  ]);
+test('runIntake never queries branch protection (Decision 14, revised 2026-08-12)', async () => {
+  const { gh, calls } = recordingGh(happyRoutes);
+  await runIntake('42', gh);
+  assert.ok(!calls.some((c) => c[0] === 'api'));
 });
 
 const SINGLE_REF_FORMS: Array<[string, string]> = [

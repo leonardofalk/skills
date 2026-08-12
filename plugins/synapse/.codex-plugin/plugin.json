@@ -10,7 +10,7 @@
   "interface": {
     "displayName": "Synapse",
     "shortDescription": "Autonomous demand-to-PR orchestrator built on Newton.",
-    "longDescription": "Takes a GitHub issue or ad-hoc demand through intake, brainstorm, and build (delegated to Newton), then opens a non-draft PR and runs a bounded two-agent self-review loop. Escalates to a human when a finding means the wrong thing was built rather than the thing built wrong. Merging always stays human, backstopped by the branch-protection review requirements Synapse verifies before running autonomously.",
+    "longDescription": "Takes a GitHub issue or ad-hoc demand through intake, brainstorm, and build (delegated to Newton), then opens a non-draft PR and runs a bounded two-agent self-review loop. Escalates to a human when a finding means the wrong thing was built rather than the thing built wrong. Merging always stays human, unconditionally; when the target repo has branch protection configured, GitHub's own same-identity restriction additionally forces a second human's approval.",
     "developerName": "Leonardo",
     "category": "Productivity",
     "capabilities": ["Interactive", "Write"],

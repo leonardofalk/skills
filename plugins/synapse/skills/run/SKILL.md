@@ -1,13 +1,13 @@
 ---
 name: run
-description: Use as Synapse's human-facing entry point when a raw GitHub issue reference or search query needs to become a promoted (or escalated) pull request end-to-end with no human answering questions along the way — resolves the input via synapse:intake, then runs synapse:brainstorm followed by synapse:ship sequentially over every resulting DemandItem, never in parallel, since synapse:ship checks out a branch and opens a PR in the current working directory, and produces one consolidated report covering every outcome — promoted, escalated, ship-refused, or nothing to do.
+description: Use as Synapse's human-facing entry point when a raw GitHub issue reference or search query needs to become a promoted (or escalated) pull request end-to-end with no human answering questions along the way — resolves the input via synapse:intake, then runs synapse:brainstorm followed by synapse:ship sequentially over every resulting DemandItem, never in parallel, since synapse:ship checks out a branch and opens a PR in the current working directory, and produces one consolidated report covering every outcome — promoted, escalated, or nothing to do.
 model: sonnet
 effort: medium
 allowed-tools: Read
 metadata:
   author: Leonardo <leonardo.falk@hotmail.com>
   created_at: 2026-08-09
-  updated_at: 2026-08-09
+  updated_at: 2026-08-12
 ---
 
 # Synapse Run
@@ -27,16 +27,12 @@ actually returned.
    by the caller — never edited, split, or pre-parsed here; that is
    `synapse:intake`'s job alone.
 2. **Resolve.** Invoke `synapse:intake` (task 6, unmodified) via the
-   Skill tool, passing that raw string as its input. Its own
-   Process already performs Decision 14's branch-protection gate
-   before doing anything else, so this skill adds no gate of its
-   own ahead of it.
+   Skill tool, passing that raw string as its input.
    - Nonzero exit: `synapse:intake` has already relayed its
-     `stderr` verbatim and stopped (its own Process step 3 —
-     Decision 14's gate refusing, or a `gh` resolution failure).
-     Record that exact message as this run's "Nothing to do"
-     reason and skip straight to step 5 — never retry, never
-     resolve manually.
+     `stderr` verbatim and stopped (its own Process step 3 — a
+     `gh` resolution failure). Record that exact message as this
+     run's "Nothing to do" reason and skip straight to step 5 —
+     never retry, never resolve manually.
    - Exit `0` with zero items: `synapse:intake` has already stopped
      and reported that no matching issues were found (its own
      Process step 2). Record "matched zero issues" as this run's
@@ -61,9 +57,6 @@ actually returned.
    b. Invoke `synapse:ship` (task 10, unmodified) via the Skill
       tool, passing that plan directory path. Record whichever of
       its possible outcomes actually happened:
-      - Its own Entry Gate (a re-run of `preflight.ts`) refuses: no
-        PR was ever opened. Record this item as `ship-refused`,
-        with the refusal message.
       - It promotes: record this item as `promoted`, with the PR
         URL.
       - It escalates: record this item as `escalated`, with the
@@ -89,8 +82,8 @@ actually returned.
   promote/retry/escalate yourself — that belongs entirely to
   `synapse:ship` (task 10).
 - Never run two items' brainstorm→ship pipelines concurrently —
-  always finish one item's pipeline fully (`promoted`, `escalated`,
-  or `ship-refused`) before starting the next, to avoid racing
+  always finish one item's pipeline fully (`promoted` or
+  `escalated`) before starting the next, to avoid racing
   `synapse:ship`'s own `git checkout`/`git push` in one working
   tree.
 - Never invoke `synapse:brainstorm` on an empty or fabricated seed
