@@ -2,7 +2,7 @@
 task: 3
 slug: localized-publication-plan
 requires: [1, 2]
-status: pending
+status: done
 model: sonnet
 effort: high
 skills:

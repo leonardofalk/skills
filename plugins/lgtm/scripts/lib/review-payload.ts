@@ -1,67 +1,18 @@
-import type { Finding } from './types.ts';
-import type { AggregateOutput } from '../aggregate.ts'; // type-only: never executes the CLI module
-import { type FileDiff, isCommentable } from './hunks.ts';
-import { fingerprint, marker } from './fingerprint.ts';
-import { CRITERIA } from './types.ts';
-
-export const DISCLOSURE =
-  '**Automated review** — posted by the `lgtm` plugin; the verdict below was computed by script from agent findings, not typed by a human or a model.';
-
-export interface ReviewComment { path: string; line: number; side: 'LEFT' | 'RIGHT'; body: string }
-export interface ReviewPayload { event: 'COMMENT' | 'APPROVE'; body: string; comments?: ReviewComment[] }
-export interface PayloadResult { payload: ReviewPayload; unanchored: Finding[] }
-
-export class PayloadError extends Error {}
-
-const VALID_EVENTS: ReadonlySet<string> = new Set(['COMMENT', 'APPROVE']);
-
-const findingListItem = (f: Finding): string =>
-  `- **${f.severity}** \`${f.path}:${f.line}\` (${f.side}) — ${f.message} ${marker(fingerprint(f))}`;
-
-const commentBody = (f: Finding): string =>
-  `**${f.criterion} · ${f.severity}**\n\n${f.message}\n\n${marker(fingerprint(f))}`;
-
-function section(title: string, findings: readonly Finding[]): string {
-  if (findings.length === 0) return '';
-  return `\n### ${title} (${findings.length})\n\n${findings.map(findingListItem).join('\n')}\n`;
-}
-
-function buildSummaryBody(aggregate: AggregateOutput, unanchored: readonly Finding[]): string {
-  const rows = CRITERIA.map((c) => `| ${c} | ${aggregate.perCriterion[c]} |`).join('\n');
-  const unverifiedNote =
-    aggregate.unverified > 0
-      ? `\n**${aggregate.unverified} item(s) unverified** — lgtm does not approve what it could not verify.\n`
-      : '';
-  return [
-    DISCLOSURE,
-    '',
-    `## lgtm — ${aggregate.total}/100 — ${aggregate.verdict}`,
-    '',
-    '| Criterion | Score |',
-    '| --- | --- |',
-    rows,
-    unverifiedNote,
-    section('Findings beyond the inline-comment cap', aggregate.overflow),
-    section('Findings that could not be anchored to the diff', unanchored),
-  ].join('\n');
-}
-
-export function buildReviewPayload(aggregate: AggregateOutput, files: FileDiff[]): PayloadResult {
-  if (!VALID_EVENTS.has(aggregate.verdict)) {
-    throw new PayloadError(
-      `refusing to build a review with verdict ${JSON.stringify(aggregate.verdict)}; only COMMENT and APPROVE exist`,
-    );
-  }
-  const anchored: Finding[] = [];
-  const unanchored: Finding[] = [];
-  for (const f of aggregate.toPost) {
-    (isCommentable(files, f.path, f.line, f.side) ? anchored : unanchored).push(f);
-  }
-  const comments = anchored.map((f) => ({ path: f.path, line: f.line, side: f.side, body: commentBody(f) }));
-  const payload: ReviewPayload = {
-    event: aggregate.verdict,
-    body: buildSummaryBody(aggregate, unanchored),
-    ...(comments.length > 0 ? { comments } : {}),
-  };
-  return { payload, unanchored };
-}
+import type { AggregateOutput } from "../aggregate.ts";
+import { fingerprint,marker } from "./fingerprint.ts";
+import type { FileDiff } from "./hunks.ts";
+import type { Locale } from "./invocation.ts";
+import { getLocale } from "./locales.ts";
+import { createPublicationPlan } from "./publication-plan.ts";
+import { CRITERIA,SEVERITIES,type Finding,type Severity } from "./types.ts";
+const colors:Readonly<Record<Severity,string>>=Object.freeze({critical:"red",high:"orange",medium:"yellow",low:"blue"}),allowed=Object.freeze({summary:"summary_create_failed",review:"review_publish_failed",threads:"thread_resolution_failed",reply:"error_reply_failed"} as const);
+export type SafePublicationError={ [S in keyof typeof allowed]:Readonly<{stage:S;code:(typeof allowed)[S]}> }[keyof typeof allowed];
+export interface ReviewComment{readonly path:string;readonly line:number;readonly side:"LEFT"|"RIGHT";readonly body:string}export interface ReviewPayload{readonly event:"COMMENT"|"APPROVE";readonly body:string;readonly comments?:readonly ReviewComment[]}export interface PayloadResult{readonly payload:ReviewPayload;readonly unanchored:Finding[]}
+export type PayloadErrorCode="invalid-verdict"|"invalid-aggregate";export class PayloadError extends Error{readonly code:PayloadErrorCode;constructor(code:PayloadErrorCode,message:string){super(message);this.name="PayloadError";this.code=code;}}
+const deepFreeze=<T>(x:T):T=>{if(x&&typeof x==="object"&&!Object.isFrozen(x)){for(const v of Object.values(x as Record<string,unknown>))deepFreeze(v);Object.freeze(x);}return x;},escape=(x:string)=>x.replace(/[\\*_[\]()#+\-!|>~]/g,"\\$&"),unsafe=(x:string)=>x.includes("![")||/<[^>]*>/.test(x)||/(^|\W)@[\w-]+/.test(x);
+export function sanitizeFindingMessage(x:string):string{if(typeof x!=="string"||!x||x.length>8000)throw new Error("unsafe finding message");return x.split(/(`[^`\r\n]+`)/).map((part,i)=>{if(i%2)return part;if(unsafe(part)||part.includes("`"))throw new Error("unsafe finding message");return escape(part);}).join("");}
+export function renderInlineComment(locale:Locale,f:Finding):string{getLocale(locale);if(!CRITERIA.includes(f.criterion)||!SEVERITIES.includes(f.severity))throw new Error("unsupported badge value");return `![${f.criterion} ${f.severity}](https://img.shields.io/badge/${f.severity}-${colors[f.severity]}?style=for-the-badge&label=${f.criterion})\n\n${sanitizeFindingMessage(f.message)}\n\n${marker(locale,fingerprint(locale,f))}`;}
+export function renderSafeError(locale:Locale,e:SafePublicationError):string{if(allowed[e.stage]!==e.code)throw new Error("unsupported safe error");return `${e.stage}/${e.code} — ${getLocale(locale).safeErrors[e.code]}`;}
+export function assertAggregate(a:AggregateOutput):void{const arrays=[a?.toPost,a?.overflow,a?.toResolve],valid=(x:number)=>Number.isFinite(x)&&x>=0&&x<=100;if(!a||arrays.some(x=>!Array.isArray(x))||!Number.isInteger(a.unverified)||a.unverified<0)throw new PayloadError("invalid-aggregate","invalid aggregate data");if(a.verdict!=="COMMENT"&&a.verdict!=="APPROVE")throw new PayloadError("invalid-verdict","invalid aggregate verdict");if(!valid(a.total)||!a.perCriterion||Object.keys(a.perCriterion).length!==5||CRITERIA.some(k=>!valid(a.perCriterion[k])))throw new PayloadError("invalid-aggregate","invalid aggregate scores");}
+/** @deprecated Task 5 migrates the caller to PublicationPlan. */
+export function buildReviewPayload(a:AggregateOutput,files:FileDiff[]):PayloadResult{assertAggregate(a);const p=createPublicationPlan({pr:1,auto:false,locale:a.locale},a,files,[]),comments=Object.freeze(p.comments.map(({path,line,side,markdown})=>Object.freeze({path,line,side,body:markdown}))),payload=Object.freeze({event:a.verdict,body:p.summaryMarkdown,...(comments.length?{comments}:{})}),unanchored=deepFreeze(a.toPost.filter(f=>p.unanchored.some(x=>x.path===f.path&&x.line===f.line&&x.side===f.side)).map(f=>structuredClone(f)));return deepFreeze({payload,unanchored}) as PayloadResult;}
