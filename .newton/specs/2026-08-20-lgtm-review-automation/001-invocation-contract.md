@@ -2,7 +2,7 @@
 task: 1
 slug: invocation-contract
 requires: []
-status: pending
+status: done
 model: sonnet
 effort: medium
 files:
