@@ -78,3 +78,155 @@ export function parseGhAuthStatus(stdout: string): GhAuthStatus[] {
     return { host: match[1], account: match[2], scopes };
   });
 }
+
+export const GITHUB_BOUNDARY_ERROR_CODES = [
+  "github_arguments_invalid", "github_read_failed",
+  "github_response_invalid", "github_response_too_large",
+] as const;
+export type GitHubBoundaryErrorCode = (typeof GITHUB_BOUNDARY_ERROR_CODES)[number];
+
+export class GitHubBoundaryError extends Error {
+  readonly code: GitHubBoundaryErrorCode;
+  constructor(code: GitHubBoundaryErrorCode) {
+    super(code); this.name = "GitHubBoundaryError"; this.code = code;
+  }
+}
+
+export type GitHubReviewState =
+  | "APPROVED" | "COMMENTED" | "CHANGES_REQUESTED" | "DISMISSED" | "PENDING";
+
+export interface GitHubReviewCommentRecord {
+  readonly id: number; readonly body: string; readonly htmlUrl: string;
+  readonly authorLogin: string | null; readonly commitId: string | null;
+  readonly path: string | null; readonly line: number | null;
+  readonly side: "LEFT" | "RIGHT" | null;
+  readonly subjectType: "line" | "file" | null;
+  readonly inReplyToId: number | null;
+}
+export interface GitHubReviewRecord {
+  readonly id: number; readonly body: string; readonly htmlUrl: string;
+  readonly authorLogin: string | null; readonly commitId: string | null;
+  readonly state: GitHubReviewState;
+}
+export interface GitHubPublicationSnapshot {
+  readonly pr: number; readonly viewerLogin: string;
+  readonly comments: readonly GitHubReviewCommentRecord[];
+  readonly reviews: readonly GitHubReviewRecord[];
+}
+
+const MAX_GITHUB_JSON_BYTES = 4 * 1024 * 1024;
+const MAX_GITHUB_ARTIFACT_URL_LENGTH = 256;
+const SHA40 = /^[0-9a-f]{40}$/;
+const LOGIN = /^[A-Za-z0-9][A-Za-z0-9-]*(?:\[bot\])?$/;
+const GITHUB_ARTIFACT_URL = /^https:\/\/github\.com\/([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)\/([A-Za-z0-9._-]{1,100})\/pull\/([1-9][0-9]{0,15})#(discussion_r[1-9][0-9]{0,15}|pullrequestreview-[1-9][0-9]{0,15})$/;
+const REVIEW_STATES = new Set<GitHubReviewState>(
+  ["APPROVED", "COMMENTED", "CHANGES_REQUESTED", "DISMISSED", "PENDING"],
+);
+const COMMENT_KEYS = ["author_login", "body", "commit_id", "html_url", "id",
+  "in_reply_to_id", "line", "path", "side", "subject_type"] as const;
+const REVIEW_KEYS = ["author_login", "body", "commit_id", "html_url", "id", "state"] as const;
+const COMMENTS_JQ = "map(.[]) | map({id,body,html_url,author_login:.user.login,commit_id,path,line,side,subject_type,in_reply_to_id})";
+const REVIEWS_JQ = "map(.[]) | map({id,body,html_url,author_login:.user.login,commit_id,state})";
+
+function boundary(code: GitHubBoundaryErrorCode): never { throw new GitHubBoundaryError(code); }
+function record(value: unknown, keys: readonly string[]): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return boundary("github_response_invalid");
+  }
+  const result = value as Record<string, unknown>;
+  if (Object.keys(result).sort().join("\0") !== [...keys].sort().join("\0")) {
+    return boundary("github_response_invalid");
+  }
+  return result;
+}
+function positiveId(value: unknown): number {
+  if (!Number.isSafeInteger(value) || (value as number) < 1) return boundary("github_response_invalid");
+  return value as number;
+}
+function nullableId(value: unknown): number | null {
+  return value === null ? null : positiveId(value);
+}
+function text(value: unknown): string {
+  if (value === null) return "";
+  if (typeof value !== "string" || value.length > 1_000_000) return boundary("github_response_invalid");
+  return value;
+}
+function nullableString(value: unknown, pattern?: RegExp): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string" || value.length === 0 || value.length > 4096 ||
+      value.includes("\0") || value.includes("\r") || value.includes("\n") ||
+      (pattern !== undefined && !pattern.test(value))) return boundary("github_response_invalid");
+  return value;
+}
+function login(value: unknown, nullable = true): string | null {
+  if (value === null && nullable) return null;
+  if (typeof value !== "string" || value.length > 100 || !LOGIN.test(value)) {
+    return boundary("github_response_invalid");
+  }
+  return value;
+}
+function enumOrNull<T extends string>(value: unknown, allowed: readonly T[]): T | null {
+  if (value === null) return null;
+  if (typeof value !== "string" || !allowed.includes(value as T)) return boundary("github_response_invalid");
+  return value as T;
+}
+function githubUrl(value: unknown, pr: number, anchor: string): string {
+  if (typeof value !== "string" || value.length > MAX_GITHUB_ARTIFACT_URL_LENGTH) {
+    return boundary("github_response_invalid");
+  }
+  const match = GITHUB_ARTIFACT_URL.exec(value);
+  if (match === null || match[3] !== String(pr) || match[4] !== anchor) {
+    return boundary("github_response_invalid");
+  }
+  return value;
+}
+function json(runner: GhRunner, args: string[]): unknown {
+  let result: GhResult;
+  try { result = runner.run([...args]); } catch { return boundary("github_read_failed"); }
+  if (!Number.isInteger(result.code) || typeof result.stdout !== "string" ||
+      typeof result.stderr !== "string") return boundary("github_response_invalid");
+  if (result.code !== 0) return boundary("github_read_failed");
+  if (Buffer.byteLength(result.stdout, "utf8") > MAX_GITHUB_JSON_BYTES) {
+    return boundary("github_response_too_large");
+  }
+  try { return JSON.parse(result.stdout) as unknown; }
+  catch { return boundary("github_response_invalid"); }
+}
+function commentRecord(value: unknown, pr: number): GitHubReviewCommentRecord {
+  const v = record(value, COMMENT_KEYS), id = positiveId(v.id);
+  const line = v.line === null ? null : positiveId(v.line);
+  return Object.freeze({ id, body: text(v.body),
+    htmlUrl: githubUrl(v.html_url, pr, `discussion_r${id}`),
+    authorLogin: login(v.author_login), commitId: nullableString(v.commit_id, SHA40),
+    path: nullableString(v.path), line,
+    side: enumOrNull(v.side, ["LEFT", "RIGHT"] as const),
+    subjectType: enumOrNull(v.subject_type, ["line", "file"] as const),
+    inReplyToId: nullableId(v.in_reply_to_id) });
+}
+function reviewRecord(value: unknown, pr: number): GitHubReviewRecord {
+  const v = record(value, REVIEW_KEYS), id = positiveId(v.id);
+  if (typeof v.state !== "string" || !REVIEW_STATES.has(v.state as GitHubReviewState)) {
+    return boundary("github_response_invalid");
+  }
+  return Object.freeze({ id, body: text(v.body),
+    htmlUrl: githubUrl(v.html_url, pr, `pullrequestreview-${id}`),
+    authorLogin: login(v.author_login), commitId: nullableString(v.commit_id, SHA40),
+    state: v.state as GitHubReviewState });
+}
+
+export function readGitHubPublicationSnapshot(
+  pr: number, runner: GhRunner,
+): GitHubPublicationSnapshot {
+  if (!Number.isSafeInteger(pr) || pr < 1) return boundary("github_arguments_invalid");
+  const viewer = record(json(runner, ["api", "user", "--jq", "{login: .login}"]), ["login"]);
+  const commentsRaw = json(runner, ["api", "--paginate", "--slurp",
+    `repos/{owner}/{repo}/pulls/${pr}/comments`, "--jq", COMMENTS_JQ]);
+  const reviewsRaw = json(runner, ["api", "--paginate", "--slurp",
+    `repos/{owner}/{repo}/pulls/${pr}/reviews`, "--jq", REVIEWS_JQ]);
+  if (!Array.isArray(commentsRaw) || !Array.isArray(reviewsRaw)) {
+    return boundary("github_response_invalid");
+  }
+  return Object.freeze({ pr, viewerLogin: login(viewer.login, false) as string,
+    comments: Object.freeze(commentsRaw.map((v) => commentRecord(v, pr))),
+    reviews: Object.freeze(reviewsRaw.map((v) => reviewRecord(v, pr))) });
+}

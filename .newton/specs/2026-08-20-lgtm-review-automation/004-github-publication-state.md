@@ -2,7 +2,7 @@
 task: 4
 slug: github-publication-state
 requires: [3]
-status: pending
+status: done
 model: opus
 effort: high
 skills:
@@ -648,7 +648,7 @@ Task 001 already ran `npm ci` from the committed lockfile and verified
   npm run validate
   ```
 
-  Expect exit `0` and `All marketplace and plugin manifests are valid.` This is
+  Expect exit `0` and `All manifests valid.` This is
   manifest validation after Task 001's bootstrap, not typecheck/lint/format.
 
 - [ ] **Step 8: Verify a clean staging boundary, stage exactly the three frontmatter files, verify again, and commit.**
