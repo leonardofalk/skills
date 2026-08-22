@@ -1,109 +1,27 @@
-import { readFileSync } from 'node:fs';
-import { SpawnGhRunner, type GhRunner } from './lib/gh.ts';
-import {
-  REVIEW_THREADS_QUERY, RESOLVE_REVIEW_THREAD_MUTATION,
-  parseThreads, isResolvable, ThreadsParseError, type ReviewThread,
-} from './lib/threads.ts';
-
-function fail(message: string, code: number): number {
-  process.stderr.write(`resolve-threads: ${message}\n`);
-  return code;
-}
-
-/** 0 when argv is exactly ['--confirm']; otherwise the exit code (2 usage, 1 refusal) after writing stderr. */
-function checkArgv(argv: string[]): number {
-  if (argv.length > 1 || argv.some((a) => a !== '--confirm')) return fail('usage: resolve-threads.ts --confirm (reads aggregate.ts JSON on stdin)', 2);
-  if (!argv.includes('--confirm')) return fail('refusing to run without --confirm; this mutates GitHub review threads', 1);
-  return 0;
-}
-
-function readToResolve(stdinText: string): string[] {
-  const parsed = JSON.parse(stdinText) as { toResolve?: unknown };
-  if (!Array.isArray(parsed.toResolve) || !parsed.toResolve.every((v) => typeof v === 'string')) {
-    throw new Error('expected a "toResolve" array of fingerprint strings on stdin');
-  }
-  return parsed.toResolve;
-}
-
-function parseRepoView(stdout: string): { owner: string; repo: string } {
-  const parsed = JSON.parse(stdout) as { owner?: { login?: unknown }; name?: unknown };
-  const owner = parsed.owner?.login;
-  if (typeof owner !== 'string' || typeof parsed.name !== 'string') {
-    throw new Error('gh repo view returned an unexpected shape');
-  }
-  return { owner, repo: parsed.name };
-}
-
-function parsePrNumber(stdout: string): number {
-  const parsed = JSON.parse(stdout) as { number?: unknown };
-  if (typeof parsed.number !== 'number') throw new Error('gh pr view returned an unexpected shape');
-  return parsed.number;
-}
-
-export function main(argv: string[], stdinText: string, runner: GhRunner = new SpawnGhRunner()): number {
-  const argvCode = checkArgv(argv);
-  if (argvCode !== 0) return argvCode;
-
-  let toResolve: string[];
-  try {
-    toResolve = readToResolve(stdinText);
-  } catch (e) {
-    return fail((e as Error).message, 1);
-  }
-  if (toResolve.length === 0) {
-    process.stdout.write(`${JSON.stringify({ resolved: 0 })}\n`);
-    return 0;
-  }
-  const staleFingerprints = new Set(toResolve);
-
-  const repoResult = runner.run(['repo', 'view', '--json', 'owner,name']);
-  if (repoResult.code !== 0) return fail(`gh repo view failed: ${repoResult.stderr}`, 1);
-  let owner: string, repo: string;
-  try {
-    ({ owner, repo } = parseRepoView(repoResult.stdout));
-  } catch (e) {
-    return fail((e as Error).message, 1);
-  }
-
-  const prResult = runner.run(['pr', 'view', '--json', 'number']);
-  if (prResult.code !== 0) return fail(`gh pr view failed: ${prResult.stderr}`, 1);
-  let prNumber: number;
-  try {
-    prNumber = parsePrNumber(prResult.stdout);
-  } catch (e) {
-    return fail((e as Error).message, 1);
-  }
-
-  const userResult = runner.run(['api', 'user', '--jq', '.login']);
-  if (userResult.code !== 0) return fail(`gh api user failed: ${userResult.stderr}`, 1);
-  const selfLogin = userResult.stdout.trim();
-
-  const threadsResult = runner.run(['api', 'graphql', '-f', `query=${REVIEW_THREADS_QUERY}`, '-f', `owner=${owner}`, '-f', `repo=${repo}`, '-F', `number=${prNumber}`]);
-  if (threadsResult.code !== 0) return fail(`gh api graphql (fetch threads) failed: ${threadsResult.stderr}`, 1);
-
-  let threads: ReviewThread[];
-  try {
-    threads = parseThreads(JSON.parse(threadsResult.stdout));
-  } catch (e) {
-    if (e instanceof ThreadsParseError || e instanceof SyntaxError) return fail((e as Error).message, 1);
-    throw e;
-  }
-
-  const resolvable = threads.filter((t) => isResolvable(t, staleFingerprints, selfLogin));
-  let resolved = 0;
-  for (const thread of resolvable) {
-    const mutation = runner.run(['api', 'graphql', '-f', `query=${RESOLVE_REVIEW_THREAD_MUTATION}`, '-f', `threadId=${thread.id}`]);
-    if (mutation.code === 0) resolved += 1;
-    else process.stderr.write(`resolve-threads: failed to resolve thread ${thread.id}: ${mutation.stderr}\n`);
-  }
-  process.stdout.write(`${JSON.stringify({ resolved })}\n`);
-  return resolved === resolvable.length ? 0 : 1;
-}
-
-if (import.meta.main) {
-  // Gate argv before readFileSync(0): a bad invocation must exit without
-  // reading stdin, which would block forever when nothing is piped in.
-  const argv = process.argv.slice(2);
-  const argvCode = checkArgv(argv);
-  process.exit(argvCode !== 0 ? argvCode : main(argv, readFileSync(0, 'utf8')));
-}
+import {readFileSync} from "node:fs";import {SpawnGhRunner,type GhResult,type GhRunner} from "./lib/gh.ts";import {SUPPORTED_LOCALES,type Locale} from "./lib/invocation.ts";import {REVIEW_THREADS_QUERY as QUERY,RESOLVE_REVIEW_THREAD_MUTATION as RESOLVE,UNRESOLVE_REVIEW_THREAD_MUTATION as UNRESOLVE,ThreadsParseError,isResolvable,parseResolvedThread,parseThreads,parseUnresolvedThread,type ReviewThread} from "./lib/threads.ts";
+export const MAX_GH_THREAD_STDOUT_BYTES=4*1024*1024,MAX_GH_THREAD_STDERR_BYTES=256*1024,MAX_THREAD_STDIN_BYTES=4*1024*1024,MAX_STALE_FINGERPRINTS=10_000;
+const FP=/^[0-9a-f]{12}$/,LOGIN=/^[A-Za-z0-9][A-Za-z0-9-]*(?:\[bot\])?$/,OWNER=/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/,REPO=/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+type StableCode="invalid_input"|"github_read_failed"|"github_response_invalid"|"github_response_too_large"|"thread_resolution_failed";
+class Boundary extends Error{readonly code:StableCode;constructor(code:StableCode){super(code);this.name="Boundary";this.code=code;}}
+const fail=(code:string,status:number)=>(process.stderr.write(`resolve-threads: ${code}\n`),status),frozen=(resolved:number,failed:number):Readonly<ThreadResolutionResult>=>Object.freeze({resolved,failed});
+function checkArgv(argv:string[]):number{if(argv.length>1||argv.some(value=>value!=="--confirm"))return fail("usage: resolve-threads.ts --confirm (reads aggregate.ts JSON on stdin)",2);if(!argv.includes("--confirm"))return fail("refusing to run without --confirm; this mutates GitHub review threads",1);return 0;}
+function obj(v:unknown,keys:readonly string[]):Record<string,unknown>{if(typeof v!=="object"||v===null||Array.isArray(v))throw new Boundary("github_response_invalid");const r=v as Record<string,unknown>;if(Object.keys(r).sort().join("\0")!==[...keys].sort().join("\0"))throw new Boundary("github_response_invalid");return r;}
+function result(v:unknown):GhResult{const r=obj(v,["code","stdout","stderr"]);if(!Number.isInteger(r.code)||(r.code as number)<0||(r.code as number)>255||typeof r.stdout!=="string"||typeof r.stderr!=="string")throw new Boundary("github_response_invalid");if(Buffer.byteLength(r.stdout)>MAX_GH_THREAD_STDOUT_BYTES||Buffer.byteLength(r.stderr)>MAX_GH_THREAD_STDERR_BYTES)throw new Boundary("github_response_too_large");return r as unknown as GhResult;}
+function jsonResult(v:unknown):unknown{const r=result(v);if(r.code!==0)throw new Boundary("github_read_failed");try{return JSON.parse(r.stdout) as unknown;}catch{throw new Boundary("github_response_invalid");}}
+function json(r:GhRunner,args:string[]):unknown{try{return jsonResult(r.run([...args]));}catch(e){if(e instanceof Boundary)throw e;throw new Boundary("github_read_failed");}}
+function repo(v:unknown):{owner:string;repo:string}{const r=obj(v,["owner","repo"]);if(typeof r.owner!=="string"||!OWNER.test(r.owner)||typeof r.repo!=="string"||!REPO.test(r.repo)||r.repo==="."||r.repo==="..")throw new Boundary("github_response_invalid");return{owner:r.owner,repo:r.repo};}
+function pr(v:unknown):number{const r=obj(v,["number"]);if(!Number.isSafeInteger(r.number)||(r.number as number)<1)throw new Boundary("github_response_invalid");return r.number as number;}
+function self(v:unknown):string{const r=obj(v,["login"]);if(typeof r.login!=="string"||r.login.length>100||!LOGIN.test(r.login))throw new Boundary("github_response_invalid");return r.login;}
+function request(stdin:string):{stale:Set<string>;locale:Locale}{if(Buffer.byteLength(stdin)>MAX_THREAD_STDIN_BYTES)throw new Boundary("invalid_input");let v:unknown;try{v=JSON.parse(stdin);}catch{throw new Boundary("invalid_input");}if(typeof v!=="object"||v===null||Array.isArray(v))throw new Boundary("invalid_input");const r=v as Record<string,unknown>,list=r.toResolve,locale=r.locale??"pt-BR";if(!Array.isArray(list)||list.length>MAX_STALE_FINGERPRINTS||!list.every(x=>typeof x==="string"&&FP.test(x))||!SUPPORTED_LOCALES.includes(locale as Locale))throw new Boundary("invalid_input");return{stale:new Set(list),locale:locale as Locale};}
+const REPO_ARGS=["repo","view","--json","owner,name","--jq","{owner: .owner.login, repo: .name}"];
+const query=(owner:string,r:string,n:number)=>["api","graphql","-f",`query=${QUERY}`,"-f",`owner=${owner}`,"-f",`repo=${r}`,"-F",`number=${n}`],mutation=(doc:string,id:string)=>["api","graphql","-f",`query=${doc}`,"-f",`threadId=${id}`];
+function threads(r:GhRunner,args:string[]):ReviewThread[]{try{return parseThreads(json(r,args));}catch(e){if(e instanceof Boundary)throw e;if(e instanceof ThreadsParseError)throw new Boundary("github_response_invalid");throw new Boundary("github_read_failed");}}
+function inspect(v:unknown,id:string,resolved:boolean):boolean{try{const r=result(v);if(r.code!==0)return false;const parsed=JSON.parse(r.stdout) as unknown;return resolved?parseResolvedThread(parsed,id):parseUnresolvedThread(parsed,id);}catch{return false;}}
+function unsafe(t:ReviewThread|undefined,stale:ReadonlySet<string>,login:string,locale:Locale):boolean{return t?.isResolved===true&&!isResolvable(Object.freeze({...t,isResolved:false}),stale,login,locale);}
+export interface ThreadWriteResult{readonly code:number;readonly stdout:string;readonly stderr:string}export interface ThreadWriteRunner{run(args:string[],stdin:string):Promise<ThreadWriteResult>}export interface ThreadPublicationRunner{readonly read:GhRunner;readonly write:ThreadWriteRunner}export interface ThreadResolutionResult{readonly resolved:number;readonly failed:number}export interface ResolveStaleThreadsInput{readonly runner:ThreadPublicationRunner;readonly pr:number;readonly ownerLogin:string;readonly locale:Locale;readonly staleFingerprints:readonly string[];readonly beforeMutation:()=>void|Promise<void>}
+function valid(i:ResolveStaleThreadsInput|null|undefined):Set<string>|null{if(!i||!Number.isSafeInteger(i.pr)||i.pr<1||typeof i.ownerLogin!=="string"||i.ownerLogin.length>100||!LOGIN.test(i.ownerLogin)||!SUPPORTED_LOCALES.includes(i.locale)||!Array.isArray(i.staleFingerprints)||i.staleFingerprints.length>MAX_STALE_FINGERPRINTS||!i.staleFingerprints.every(x=>typeof x==="string"&&FP.test(x)))return null;return new Set(i.staleFingerprints);}
+async function asyncWrite(input:ResolveStaleThreadsInput,doc:string,id:string,resolved:boolean):Promise<void>{let v:unknown;try{v=await input.runner.write.run(mutation(doc,id),"");}catch{v=null;}inspect(v,id,resolved);}
+export async function resolveStaleThreads(i:ResolveStaleThreadsInput):Promise<Readonly<ThreadResolutionResult>>{if(Array.isArray(i?.staleFingerprints)&&i.staleFingerprints.length===0)return frozen(0,0);const stale=valid(i);if(stale===null||stale.size===0)return frozen(0,Math.max(1,i?.staleFingerprints?.length??1));let owner:string,r:string,initial:ReviewThread[];try{({owner,repo:r}=repo(json(i.runner.read,REPO_ARGS)));initial=threads(i.runner.read,query(owner,r,i.pr));}catch{return frozen(0,stale.size);}const eligible=initial.filter(t=>isResolvable(t,stale,i.ownerLogin,i.locale));let resolved=0,failed=0;for(let x=0;x<eligible.length;x++){const c=eligible[x]!;try{await i.beforeMutation();const b=threads(i.runner.read,query(owner,r,i.pr)).find(t=>t.id===c.id);if(b===undefined||!isResolvable(b,stale,i.ownerLogin,i.locale))continue;await asyncWrite(i,RESOLVE,c.id,true);const a=threads(i.runner.read,query(owner,r,i.pr)).find(t=>t.id===c.id);if(unsafe(a,stale,i.ownerLogin,i.locale)){const before=threads(i.runner.read,query(owner,r,i.pr)).find(t=>t.id===c.id);if(unsafe(before,stale,i.ownerLogin,i.locale)){await asyncWrite(i,UNRESOLVE,c.id,false);threads(i.runner.read,query(owner,r,i.pr));}failed++;continue;}if(a?.isResolved===true)resolved++;else failed++;}catch{return frozen(resolved,failed+eligible.length-x);}}return frozen(resolved,failed);}
+function syncWrite(r:GhRunner,doc:string,id:string,resolved:boolean):void{let v:unknown;try{v=r.run(mutation(doc,id));}catch{v=null;}inspect(v,id,resolved);}
+export function main(argv:string[],stdinText:string,r:GhRunner=new SpawnGhRunner()):number{const gate=checkArgv(argv);if(gate)return gate;let p:{stale:Set<string>;locale:Locale};try{p=request(stdinText);}catch(e){return fail(e instanceof Boundary?e.code:"invalid_input",1);}if(p.stale.size===0){process.stdout.write('{"resolved":0}\n');return 0;}let owner:string,repository:string,n:number,login:string,initial:ReviewThread[];try{({owner,repo:repository}=repo(json(r,REPO_ARGS)));n=pr(json(r,["pr","view","--json","number"]));login=self(json(r,["api","user","--jq","{login: .login}"]));initial=threads(r,query(owner,repository,n));}catch(e){return fail(e instanceof Boundary?e.code:"github_read_failed",1);}const eligible=initial.filter(t=>isResolvable(t,p.stale,login,p.locale));let resolved=0,failed=0,code:StableCode="thread_resolution_failed";for(let x=0;x<eligible.length;x++){const c=eligible[x]!;try{const b=threads(r,query(owner,repository,n)).find(t=>t.id===c.id);if(b===undefined||!isResolvable(b,p.stale,login,p.locale))continue;syncWrite(r,RESOLVE,c.id,true);const a=threads(r,query(owner,repository,n)).find(t=>t.id===c.id);if(unsafe(a,p.stale,login,p.locale)){const before=threads(r,query(owner,repository,n)).find(t=>t.id===c.id);if(unsafe(before,p.stale,login,p.locale)){syncWrite(r,UNRESOLVE,c.id,false);threads(r,query(owner,repository,n));}failed++;continue;}if(a?.isResolved===true)resolved++;else failed++;}catch(e){failed+=eligible.length-x;code=e instanceof Boundary?e.code:"github_read_failed";break;}}process.stdout.write(`${JSON.stringify({resolved})}\n`);if(failed){fail(code,1);return 1;}return 0;}
+if(import.meta.main){const argv=process.argv.slice(2),gate=checkArgv(argv);process.exit(gate||main(argv,readFileSync(0,"utf8")));}

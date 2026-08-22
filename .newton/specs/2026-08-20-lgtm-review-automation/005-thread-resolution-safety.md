@@ -2,7 +2,7 @@
 task: 5
 slug: thread-resolution-safety
 requires: [2, 4]
-status: pending
+status: done
 model: opus
 effort: high
 skills:
@@ -155,7 +155,7 @@ npm test
 npm run validate
 ```
 
-Expect exit `0`; TAP prints `# fail 0`, coverage meets 95% lines/functions, and validation prints `All marketplace and plugin manifests are valid.` Validation is manifest-only.
+Expect exit `0`; TAP prints `# fail 0`, coverage meets 95% lines/functions, and validation prints `All manifests valid.` Validation is manifest-only.
 
 - [ ] **Step 6: Run mechanical safety and grounding scans.**
 

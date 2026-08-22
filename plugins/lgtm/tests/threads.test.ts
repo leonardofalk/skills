@@ -1,167 +1,33 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import {
-  REVIEW_THREADS_QUERY, RESOLVE_REVIEW_THREAD_MUTATION,
-  parseThreads, isResolvable, ThreadsParseError, type ReviewThread,
-} from '../scripts/lib/threads.ts';
-import { main } from '../scripts/resolve-threads.ts';
-import type { GhRunner, GhResult } from '../scripts/lib/gh.ts';
-import { marker } from '../scripts/lib/fingerprint.ts';
-
-function graphqlBody(nodes: unknown[]): unknown {
-  return { data: { repository: { pullRequest: { reviewThreads: { nodes } } } } };
-}
-
-test('the GraphQL documents request the exact fields this task depends on', () => {
-  assert.match(REVIEW_THREADS_QUERY, /reviewThreads\(first: 100\)/);
-  assert.match(REVIEW_THREADS_QUERY, /isResolved/);
-  assert.match(REVIEW_THREADS_QUERY, /isOutdated/);
-  assert.match(REVIEW_THREADS_QUERY, /comments\(first: 50\)/);
-  assert.match(RESOLVE_REVIEW_THREAD_MUTATION, /resolveReviewThread\(input: \{ threadId: \$threadId \}\)/);
-});
-
-test('parseThreads maps a well-formed response, treating a deleted account as a null author', () => {
-  const threads = parseThreads(graphqlBody([
-    { id: 't1', isResolved: false, isOutdated: false, comments: { nodes: [
-      { author: { login: 'leonardofalk' }, body: marker('aaaaaaaaaaaa') },
-      { author: null, body: 'ghost reply' },
-    ] } },
-  ]));
-  assert.deepEqual(threads, [{
-    id: 't1', isResolved: false, isOutdated: false,
-    comments: [
-      { authorLogin: 'leonardofalk', body: marker('aaaaaaaaaaaa') },
-      { authorLogin: null, body: 'ghost reply' },
-    ],
-  }]);
-});
-
-test('parseThreads rejects a response missing the reviewThreads path or a required field', () => {
-  assert.throws(() => parseThreads({ data: { repository: { pullRequest: {} } } }), ThreadsParseError);
-  assert.throws(() => parseThreads(graphqlBody([{ id: 't1', isOutdated: false, comments: { nodes: [] } }])), ThreadsParseError);
-  assert.throws(() => parseThreads(graphqlBody([{ id: 42, isResolved: false, isOutdated: false, comments: { nodes: [] } }])), ThreadsParseError);
-});
-
-function thread(overrides: Partial<ReviewThread> = {}): ReviewThread {
-  return {
-    id: 't1', isResolved: false, isOutdated: false,
-    comments: [{ authorLogin: 'leonardofalk', body: marker('aaaaaaaaaaaa') }],
-    ...overrides,
-  };
-}
-
-test('isResolvable is true only for an unresolved thread with a stale marker and no outside replies', () => {
-  assert.equal(isResolvable(thread(), new Set(['aaaaaaaaaaaa']), 'leonardofalk'), true);
-});
-
-test('isResolvable is false when resolved, still live, unmarked, replied to by another author, or empty', () => {
-  assert.equal(isResolvable(thread({ isResolved: true }), new Set(['aaaaaaaaaaaa']), 'leonardofalk'), false);
-  assert.equal(isResolvable(thread(), new Set(['bbbbbbbbbbbb']), 'leonardofalk'), false);
-  assert.equal(isResolvable(thread({ comments: [{ authorLogin: 'leonardofalk', body: 'plain reply' }] }), new Set(['aaaaaaaaaaaa']), 'leonardofalk'), false);
-  assert.equal(isResolvable(thread({ comments: [
-    { authorLogin: 'leonardofalk', body: marker('aaaaaaaaaaaa') },
-    { authorLogin: 'octocat', body: 'still investigating' },
-  ] }), new Set(['aaaaaaaaaaaa']), 'leonardofalk'), false);
-  assert.equal(isResolvable(thread({ comments: [] }), new Set(['aaaaaaaaaaaa']), 'leonardofalk'), false);
-});
-
-function keyFor(args: string[]): string {
-  if (args[0] === 'repo') return 'repo view';
-  if (args[0] === 'pr') return 'pr view';
-  if (args[0] === 'api' && args[1] === 'user') return 'api user';
-  const q = args.find((a) => a.startsWith('query=')) ?? '';
-  if (q.includes('ResolveReviewThread')) return `resolve:${(args.find((a) => a.startsWith('threadId=')) ?? '').slice('threadId='.length)}`;
-  return 'fetch threads';
-}
-
-class FakeGhRunner implements GhRunner {
-  private readonly responses: Record<string, GhResult>;
-  constructor(responses: Record<string, GhResult>) {
-    this.responses = responses;
-  }
-  run(args: string[]): GhResult {
-    const response = this.responses[keyFor(args)];
-    if (response === undefined) throw new Error(`FakeGhRunner: no canned response for "${keyFor(args)}"`);
-    return response;
-  }
-}
-
-const OK_REPO: GhResult = { code: 0, stdout: JSON.stringify({ owner: { login: 'leonardofalk' }, name: 'skills' }), stderr: '' };
-const OK_PR: GhResult = { code: 0, stdout: JSON.stringify({ number: 42 }), stderr: '' };
-const OK_USER: GhResult = { code: 0, stdout: 'leonardofalk\n', stderr: '' };
-
-function capture(stream: 'stdout' | 'stderr', fn: () => number): { code: number; text: string } {
-  let text = '';
-  const orig = process[stream].write.bind(process[stream]);
-  process[stream].write = ((chunk: string) => { text += chunk; return true; }) as typeof orig;
-  try { return { code: fn(), text }; } finally { process[stream].write = orig; }
-}
-
-test('main exits 2 on any argv other than exactly --confirm, and 1 when --confirm is absent', () => {
-  const runner = new FakeGhRunner({});
-  assert.equal(main(['--bogus'], '{}', runner), 2);
-  assert.equal(main(['--confirm', '--confirm'], '{}', runner), 2);
-  const refused = capture('stderr', () => main([], '{}', runner));
-  assert.equal(refused.code, 1);
-  assert.match(refused.text, /refusing to run without --confirm/);
-});
-
-test('main exits 1 when stdin has no "toResolve" array of strings', () => {
-  const runner = new FakeGhRunner({});
-  const { code, text } = capture('stderr', () => main(['--confirm'], '{"toResolve": [1]}', runner));
-  assert.equal(code, 1);
-  assert.match(text, /toResolve/);
-});
-
-test('main resolves nothing and skips all gh calls when toResolve is empty', () => {
-  const runner = new FakeGhRunner({});
-  const { code, text } = capture('stdout', () => main(['--confirm'], '{"toResolve": []}', runner));
-  assert.equal(code, 0);
-  assert.deepEqual(JSON.parse(text), { resolved: 0 });
-});
-
-test('main exits 1 and reports stderr when gh repo view, gh pr view, or gh api user fails', () => {
-  const base = { 'repo view': OK_REPO, 'pr view': OK_PR, 'api user': OK_USER };
-  assert.equal(main(['--confirm'], '{"toResolve": ["aaaaaaaaaaaa"]}', new FakeGhRunner({ ...base, 'repo view': { code: 1, stdout: '', stderr: 'no repo' } })), 1);
-  assert.equal(main(['--confirm'], '{"toResolve": ["aaaaaaaaaaaa"]}', new FakeGhRunner({ ...base, 'pr view': { code: 1, stdout: '', stderr: 'no pr' } })), 1);
-  assert.equal(main(['--confirm'], '{"toResolve": ["aaaaaaaaaaaa"]}', new FakeGhRunner({ ...base, 'api user': { code: 1, stdout: '', stderr: 'no auth' } })), 1);
-});
-
-test('main exits 1 when the reviewThreads GraphQL response is malformed', () => {
-  const runner = new FakeGhRunner({
-    'repo view': OK_REPO, 'pr view': OK_PR, 'api user': OK_USER,
-    'fetch threads': { code: 0, stdout: JSON.stringify({ data: {} }), stderr: '' },
-  });
-  assert.equal(main(['--confirm'], '{"toResolve": ["aaaaaaaaaaaa"]}', runner), 1);
-});
-
-test('main --confirm resolves the stale thread and reports {"resolved":1}, leaving a still-live thread untouched', () => {
-  const body = graphqlBody([
-    { id: 'ok', isResolved: false, isOutdated: false, comments: { nodes: [{ author: { login: 'leonardofalk' }, body: marker('aaaaaaaaaaaa') }] } },
-    { id: 'live', isResolved: false, isOutdated: false, comments: { nodes: [{ author: { login: 'leonardofalk' }, body: marker('bbbbbbbbbbbb') }] } },
-  ]);
-  const runner = new FakeGhRunner({
-    'repo view': OK_REPO, 'pr view': OK_PR, 'api user': OK_USER,
-    'fetch threads': { code: 0, stdout: JSON.stringify(body), stderr: '' },
-    'resolve:ok': { code: 0, stdout: '', stderr: '' },
-  });
-  const { code, text } = capture('stdout', () => main(['--confirm'], '{"toResolve": ["aaaaaaaaaaaa"]}', runner));
-  assert.equal(code, 0);
-  assert.deepEqual(JSON.parse(text), { resolved: 1 });
-});
-
-test('main reports a partial resolve and exits 1 when a mutation fails', () => {
-  const body = graphqlBody([
-    { id: 'ok', isResolved: false, isOutdated: false, comments: { nodes: [{ author: { login: 'leonardofalk' }, body: marker('aaaaaaaaaaaa') }] } },
-    { id: 'stuck', isResolved: false, isOutdated: false, comments: { nodes: [{ author: { login: 'leonardofalk' }, body: marker('bbbbbbbbbbbb') }] } },
-  ]);
-  const runner = new FakeGhRunner({
-    'repo view': OK_REPO, 'pr view': OK_PR, 'api user': OK_USER,
-    'fetch threads': { code: 0, stdout: JSON.stringify(body), stderr: '' },
-    'resolve:ok': { code: 0, stdout: '', stderr: '' },
-    'resolve:stuck': { code: 1, stdout: '', stderr: 'already resolved by someone else' },
-  });
-  const { code, text } = capture('stdout', () => main(['--confirm'], '{"toResolve": ["aaaaaaaaaaaa", "bbbbbbbbbbbb"]}', runner));
-  assert.equal(code, 1);
-  assert.deepEqual(JSON.parse(text), { resolved: 1 });
-});
+import assert from "node:assert/strict";import test from "node:test";
+import {marker} from "../scripts/lib/fingerprint.ts";import type {GhResult,GhRunner} from "../scripts/lib/gh.ts";
+import {main,resolveStaleThreads,MAX_GH_THREAD_STDOUT_BYTES as OUT_MAX,MAX_GH_THREAD_STDERR_BYTES as ERR_MAX,MAX_THREAD_STDIN_BYTES as IN_MAX,type ThreadPublicationRunner,type ThreadWriteResult} from "../scripts/resolve-threads.ts";
+import {REVIEW_THREADS_QUERY as QUERY,RESOLVE_REVIEW_THREAD_MUTATION as RESOLVE,UNRESOLVE_REVIEW_THREAD_MUTATION as UNRESOLVE,ThreadsParseError,isResolvable,parseResolvedThread,parseThreads,parseUnresolvedThread,type ReviewThread} from "../scripts/lib/threads.ts";
+const SELF="leonardofalk",PR=42,FP="aaaaaaaaaaaa",OTHER="bbbbbbbbbbbb",CONFIRM=["--confirm"],INPUT=JSON.stringify({toResolve:[FP]}),eq=assert.deepEqual,equal=assert.equal;
+const comment=(authorLogin:string|null,body:string)=>({author:authorLogin===null?null:{login:authorLogin},body});
+const raw=(id:string,body=marker(FP),extra:object={})=>({id,isResolved:false,isOutdated:false,comments:{nodes:[comment(SELF,body)],pageInfo:{hasNextPage:false}},...extra});
+const graph=(nodes:unknown[],hasNextPage=false)=>({data:{repository:{pullRequest:{reviewThreads:{nodes,pageInfo:{hasNextPage}}}}}});
+const thread=(x:Partial<ReviewThread>={}):ReviewThread=>({id:"PRRT_1",isResolved:false,isOutdated:false,comments:[{authorLogin:SELF,body:marker(FP)}],...x});
+const same=(a:string[],b:string[])=>JSON.stringify(a)===JSON.stringify(b);
+test("keeps connection metadata and mutation documents",()=>{assert.match(QUERY,/reviewThreads\(first: 100\)/);assert.match(QUERY,/comments\(first: 50\)/);equal((QUERY.match(/pageInfo \{ hasNextPage \}/g)??[]).length,2);assert.match(RESOLVE,/threadId: \$threadId/);assert.match(UNRESOLVE,/unresolveReviewThread/);});
+test("maps and freezes deleted authors",()=>{const value=parseThreads(graph([raw("PRRT_1",marker(FP),{comments:{nodes:[comment(SELF,marker(FP)),comment(null,"deleted")],pageInfo:{hasNextPage:false}}})]));equal(value[0]!.comments[1]!.authorLogin,null);assert.ok(Object.isFrozen(value)&&Object.isFrozen(value[0])&&Object.isFrozen(value[0]!.comments)&&Object.isFrozen(value[0]!.comments[0]));});
+test("rejects malformed and truncated connections",()=>{const values=[{data:{}},graph([{...raw("PRRT_1"),extra:true}]),graph([raw("PRRT_1"),raw("PRRT_1")]),graph([raw("bad id")]),graph(Array.from({length:100},(_,i)=>raw(`PRRT_${i}`)),true),graph([raw("PRRT_1",marker(FP),{comments:{nodes:Array.from({length:50},()=>comment(SELF,"x")),pageInfo:{hasNextPage:true}}})]),graph([raw("PRRT_1",marker(FP),{comments:{nodes:Array.from({length:51},()=>comment(SELF,"x")),pageInfo:{hasNextPage:false}}})])];for(const value of values)assert.throws(()=>parseThreads(value),ThreadsParseError);});
+test("selects v1 globally and v2 by locale",()=>{const stale=new Set([FP]),v2=(locale:"pt-BR"|"en-US")=>thread({comments:[{authorLogin:SELF,body:marker(locale,FP)}]});equal(isResolvable(thread(),stale,SELF),true);equal(isResolvable(v2("pt-BR"),stale,SELF),false);equal(isResolvable(v2("pt-BR"),stale,SELF,"pt-BR"),true);equal(isResolvable(v2("en-US"),stale,SELF,"pt-BR"),false);});
+test("rejects unsafe threads",()=>{const stale=new Set([FP]);for(const value of [thread({isResolved:true}),thread({comments:[]}),thread({comments:[{authorLogin:SELF,body:"plain"}]}),thread({comments:[{authorLogin:SELF,body:marker(OTHER)}]}),thread({comments:[{authorLogin:null,body:marker(FP)}]}),thread({comments:[{authorLogin:SELF,body:marker(FP)},{authorLogin:"human",body:"reply"}]}),{...thread(),id:"bad id"}])equal(isResolvable(value as ReviewThread,stale,SELF,"pt-BR"),false);});
+test("parses only the requested mutation state",()=>{equal(parseResolvedThread({data:{resolveReviewThread:{thread:{id:"PRRT_1",isResolved:true}}}},"PRRT_1"),true);equal(parseUnresolvedThread({data:{unresolveReviewThread:{thread:{id:"PRRT_1",isResolved:false}}}},"PRRT_1"),true);for(const value of [{data:{resolveReviewThread:{thread:{id:"PRRT_2",isResolved:true}}}},{data:{resolveReviewThread:{thread:{id:"PRRT_1",isResolved:false}}}},{data:{resolveReviewThread:{thread:{id:"PRRT_1",isResolved:true,extra:1}}}}])assert.throws(()=>parseResolvedThread(value,"PRRT_1"),ThreadsParseError);});
+const REPO_ARGS=["repo","view","--json","owner,name","--jq","{owner: .owner.login, repo: .name}"];
+const FETCH_ARGS=["api","graphql","-f",`query=${QUERY}`,"-f","owner=acme","-f","repo=repo","-F",`number=${PR}`];
+class CliRunner implements GhRunner{readonly calls:string[][]=[];readonly nodes:ReturnType<typeof raw>[];readonly fail=new Set<string>();readonly override=new Map<string,GhResult>();readonly replyOnResolve=new Set<string>();fetchValue:unknown=null;constructor(bodies:string[]=[marker(FP)]){this.nodes=bodies.map((body,index)=>raw(`PRRT_${index+1}`,body));}run(args:string[]):GhResult{this.calls.push([...args]);if(same(args,REPO_ARGS))return this.result("repo",JSON.stringify({owner:"acme",repo:"repo"}));if(same(args,["pr","view","--json","number"]))return this.result("pr",JSON.stringify({number:PR}));if(same(args,["api","user","--jq","{login: .login}"]))return this.result("user",JSON.stringify({login:SELF}));if(same(args,FETCH_ARGS))return this.result("fetch",JSON.stringify(this.fetchValue??graph(this.nodes)));const id=args.at(-1)?.replace("threadId=","")??"",resolve=["api","graphql","-f",`query=${RESOLVE}`,"-f",`threadId=${id}`],unresolve=["api","graphql","-f",`query=${UNRESOLVE}`,"-f",`threadId=${id}`];if(same(args,resolve)&&/^PRRT_[1-9][0-9]*$/.test(id)){const key=`resolve:${id}`,custom=this.override.get(key);if(custom)return custom;if(!this.fail.has(key)){const node=this.nodes.find(value=>value.id===id);if(node){node.isResolved=true;if(this.replyOnResolve.has(id))node.comments.nodes.push(comment("human","reply"));}}return this.result(key,JSON.stringify({data:{resolveReviewThread:{thread:{id,isResolved:!this.fail.has(key)}}}}));}if(same(args,unresolve)&&/^PRRT_[1-9][0-9]*$/.test(id)){const key=`unresolve:${id}`,custom=this.override.get(key);if(custom)return custom;if(!this.fail.has(key)){const node=this.nodes.find(value=>value.id===id);if(node)node.isResolved=false;}return this.result(key,JSON.stringify({data:{unresolveReviewThread:{thread:{id,isResolved:this.fail.has(key)}}}}));}throw new Error("unknown fake call");}result(key:string,stdout:string):GhResult{const custom=this.override.get(key);if(custom)return custom;return this.fail.has(key)?{code:1,stdout:"",stderr:"ghp_secret"}:{code:0,stdout,stderr:""};}}
+function capture(stream:"stdout"|"stderr",fn:()=>number){let text="";const old=process[stream].write.bind(process[stream]);process[stream].write=((value:string)=>{text+=value;return true;}) as typeof old;try{return{code:fn(),text};}finally{process[stream].write=old;}}
+test("CLI preserves gates, input, and empty zero-I/O",()=>{const gh=new CliRunner();equal(main(["--bad"],"{}",gh),2);equal(main([...CONFIRM,"--confirm"],"{}",gh),2);equal(capture("stderr",()=>main([],"{}",gh)).code,1);equal(capture("stderr",()=>main(CONFIRM,'{"toResolve":[1]}',gh)).code,1);const empty=capture("stdout",()=>main(CONFIRM,'{"toResolve":[]}',gh));eq([empty.code,JSON.parse(empty.text),gh.calls.length],[0,{resolved:0},0]);});
+test("CLI resolves v1 with exact variables",()=>{const gh=new CliRunner([marker(FP),marker(OTHER)]),out=capture("stdout",()=>main(CONFIRM,INPUT,gh));eq([out.code,JSON.parse(out.text)],[0,{resolved:1}]);assert.ok(gh.calls.some(args=>same(args,REPO_ARGS)));assert.ok(gh.calls.some(args=>same(args,FETCH_ARGS)));});
+test("CLI preserves partial count and read exits",()=>{const gh=new CliRunner([marker(FP),marker(OTHER)]);gh.fail.add("resolve:PRRT_2");const out=capture("stdout",()=>main(CONFIRM,JSON.stringify({toResolve:[FP,OTHER]}),gh));eq([out.code,JSON.parse(out.text)],[1,{resolved:1}]);for(const key of ["repo","pr","user"]){const bad=new CliRunner();bad.fail.add(key);const err=capture("stderr",()=>main(CONFIRM,INPUT,bad));equal(err.code,1);equal(err.text,"resolve-threads: github_read_failed\n");assert.doesNotMatch(err.text,/ghp_/);}const bad=new CliRunner();bad.fetchValue={data:{}};equal(capture("stderr",()=>main(CONFIRM,INPUT,bad)).text,"resolve-threads: github_response_invalid\n");});
+test("CLI bounds stdin/stdout/stderr before JSON",()=>{const input=new CliRunner(),err=capture("stderr",()=>main(CONFIRM,"x".repeat(IN_MAX+1),input));eq([err.code,input.calls.length,err.text],[1,0,"resolve-threads: invalid_input\n"]);const out=new CliRunner();out.override.set("repo",{code:0,stdout:"{"+"x".repeat(OUT_MAX),stderr:""});equal(capture("stderr",()=>main(CONFIRM,INPUT,out)).text,"resolve-threads: github_response_too_large\n");const stderr=new CliRunner();stderr.override.set("repo",{code:1,stdout:"",stderr:"x".repeat(ERR_MAX+1)});equal(capture("stderr",()=>main(CONFIRM,INPUT,stderr)).text,"resolve-threads: github_response_too_large\n");});
+test("CLI compensates raced human reply",()=>{const gh=new CliRunner();gh.replyOnResolve.add("PRRT_1");const out=capture("stdout",()=>main(CONFIRM,INPUT,gh));eq([out.code,JSON.parse(out.text),gh.nodes[0]!.isResolved],[1,{resolved:0},false]);equal(gh.calls.filter(args=>args.includes(`query=${UNRESOLVE}`)).length,1);});
+type Outcome={readonly kind:"success"|"failure"|"ambiguous";readonly humanReply?:boolean};
+class AsyncFixture implements ThreadPublicationRunner{readonly calls:string[][]=[];readonly writes:string[]=[];readonly nodes:ReturnType<typeof raw>[];readonly outcomes:Outcome[]=[];readonly unresolveOutcomes:Outcome[]=[];fetches=0;failFetchAt=0;repoValue:unknown={owner:"acme",repo:"repo"};constructor(bodies:string[]=[marker(FP)]){this.nodes=bodies.map((body,index)=>raw(`PRRT_${index+1}`,body));}readonly read={run:(args:string[]):GhResult=>{this.calls.push([...args]);if(same(args,REPO_ARGS))return{code:0,stdout:JSON.stringify(this.repoValue),stderr:""};if(!same(args,FETCH_ARGS))throw new Error("unknown fake read");this.fetches++;if(this.fetches===this.failFetchAt)throw new Error("ghp_secret");return{code:0,stdout:JSON.stringify(graph(this.nodes)),stderr:""};}};readonly write={run:async(args:string[],stdin:string):Promise<ThreadWriteResult>=>{equal(stdin,"");const id=args.at(-1)?.replace("threadId=","")??"",undo=args.includes(`query=${UNRESOLVE}`),document=undo?UNRESOLVE:RESOLVE;eq(args,["api","graphql","-f",`query=${document}`,"-f",`threadId=${id}`]);this.writes.push(`${undo?"unresolve":"resolve"}:${id}`);const outcome=(undo?this.unresolveOutcomes:this.outcomes).shift()??{kind:"success"};if(outcome.kind!=="failure"){const node=this.nodes.find(value=>value.id===id);if(node){node.isResolved=!undo;if(outcome.humanReply)node.comments.nodes.push(comment("human","reply"));}}if(outcome.kind==="success"){const key=undo?"unresolveReviewThread":"resolveReviewThread";return{code:0,stdout:JSON.stringify({data:{[key]:{thread:{id,isResolved:!undo}}}}),stderr:""};}return{code:1,stdout:outcome.kind==="ambiguous"?"{malformed":"",stderr:"ghp_secret"};}};}
+const resolve=(runner:AsyncFixture,beforeMutation:()=>void|Promise<void>=()=>{})=>resolveStaleThreads({runner,pr:PR,ownerLogin:SELF,locale:"pt-BR",staleFingerprints:[FP],beforeMutation});
+test("publisher empty set is frozen zero-I/O",async()=>{const runner=new AsyncFixture(),value=await resolveStaleThreads({runner,pr:0,ownerLogin:"",locale:"pt-BR",staleFingerprints:[],beforeMutation:()=>{throw new Error("unused");}});eq(value,{resolved:0,failed:0});assert.ok(Object.isFrozen(value));eq([runner.calls,runner.writes],[[],[]]);});
+test("publisher reconciles ambiguous success",async()=>{const runner=new AsyncFixture();runner.outcomes.push({kind:"ambiguous"});const value=await resolve(runner);eq(value,{resolved:1,failed:0});eq(runner.writes,["resolve:PRRT_1"]);eq(runner.calls.map(args=>args[0]==="repo"?"repo":"fetch"),["repo","fetch","fetch","fetch"]);assert.ok(Object.isFrozen(value));});
+test("publisher compensates human-reply TOCTOU",async()=>{const runner=new AsyncFixture();runner.outcomes.push({kind:"ambiguous",humanReply:true});runner.unresolveOutcomes.push({kind:"ambiguous"});eq(await resolve(runner),{resolved:0,failed:1});eq(runner.writes,["resolve:PRRT_1","unresolve:PRRT_1"]);equal(runner.fetches,5);equal(runner.nodes[0]!.isResolved,false);});
+test("publisher preserves prior count on later failures",async()=>{for(const mode of ["before","live","post"] as const){const runner=new AsyncFixture([marker(FP),marker(FP)]);if(mode==="live")runner.failFetchAt=4;if(mode==="post")runner.failFetchAt=5;let calls=0;const value=await resolve(runner,()=>{calls++;if(mode==="before"&&calls===2)throw new Error("stop");});eq(value,{resolved:1,failed:1},mode);assert.ok(Object.isFrozen(value));}});
+test("publisher rejects owner shape and truncation",async()=>{const extra=new AsyncFixture();extra.repoValue={owner:{id:"MDQ6VXNlcjE="},repo:"repo"};eq(await resolve(extra),{resolved:0,failed:1});const cut=new AsyncFixture();cut.read.run=((args:string[])=>same(args,REPO_ARGS)?{code:0,stdout:JSON.stringify({owner:"acme",repo:"repo"}),stderr:""}:{code:0,stdout:JSON.stringify(graph(cut.nodes,true)),stderr:""}) as GhRunner["run"];eq(await resolve(cut),{resolved:0,failed:1});});

@@ -1,105 +1,25 @@
-import { parseMarkers } from './fingerprint.ts';
-
-export const REVIEW_THREADS_QUERY = `query ReviewThreads($owner: String!, $repo: String!, $number: Int!) {
-  repository(owner: $owner, name: $repo) {
-    pullRequest(number: $number) {
-      reviewThreads(first: 100) {
-        nodes {
-          id
-          isResolved
-          isOutdated
-          comments(first: 50) {
-            nodes {
-              author { login }
-              body
-            }
-          }
-        }
-      }
-    }
-  }
+import {parseFindingMarkers,parseMarkers} from "./fingerprint.ts";import {SUPPORTED_LOCALES,type Locale} from "./invocation.ts";
+export const REVIEW_THREADS_QUERY=`query ReviewThreads($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) { pullRequest(number: $number) {
+    reviewThreads(first: 100) { nodes { id isResolved isOutdated comments(first: 50) { nodes { author { login } body } pageInfo { hasNextPage } } } pageInfo { hasNextPage } }
+  } }
 }`;
-
-export const RESOLVE_REVIEW_THREAD_MUTATION = `mutation ResolveReviewThread($threadId: ID!) {
-  resolveReviewThread(input: { threadId: $threadId }) {
-    thread { id isResolved }
-  }
-}`;
-
-export interface ReviewThreadComment {
-  authorLogin: string | null;
-  body: string;
-}
-export interface ReviewThread {
-  id: string;
-  isResolved: boolean;
-  isOutdated: boolean;
-  comments: ReviewThreadComment[];
-}
-
-export class ThreadsParseError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ThreadsParseError';
-  }
-}
-
-function record(value: unknown, path: string): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null) throw new ThreadsParseError(`expected an object at ${path}`);
-  return value as Record<string, unknown>;
-}
-function str(value: unknown, path: string): string {
-  if (typeof value !== 'string') throw new ThreadsParseError(`expected a string at ${path}`);
-  return value;
-}
-function bool(value: unknown, path: string): boolean {
-  if (typeof value !== 'boolean') throw new ThreadsParseError(`expected a boolean at ${path}`);
-  return value;
-}
-
-function toComment(node: unknown, path: string): ReviewThreadComment {
-  const c = record(node, path);
-  const author = c.author;
-  const authorLogin = author === null || author === undefined
-    ? null
-    : str(record(author, `${path}.author`).login, `${path}.author.login`);
-  return { authorLogin, body: str(c.body, `${path}.body`) };
-}
-
-function toThread(node: unknown, path: string): ReviewThread {
-  const t = record(node, path);
-  const commentNodes = record(t.comments, `${path}.comments`).nodes;
-  if (!Array.isArray(commentNodes)) throw new ThreadsParseError(`expected an array at ${path}.comments.nodes`);
-  return {
-    id: str(t.id, `${path}.id`),
-    isResolved: bool(t.isResolved, `${path}.isResolved`),
-    isOutdated: bool(t.isOutdated, `${path}.isOutdated`),
-    comments: commentNodes.map((n, i) => toComment(n, `${path}.comments.nodes[${i}]`)),
-  };
-}
-
-/** Validates and reshapes the raw `gh api graphql` JSON for REVIEW_THREADS_QUERY. Throws ThreadsParseError on any unexpected shape — external data is never trusted. */
-export function parseThreads(json: unknown): ReviewThread[] {
-  const root = record(json, 'root');
-  const pullRequest = record(record(record(root.data, 'data').repository, 'data.repository').pullRequest, 'data.repository.pullRequest');
-  const nodes = record(pullRequest.reviewThreads, 'data.repository.pullRequest.reviewThreads').nodes;
-  if (!Array.isArray(nodes)) throw new ThreadsParseError('expected an array at data.repository.pullRequest.reviewThreads.nodes');
-  return nodes.map((n, i) => toThread(n, `data.repository.pullRequest.reviewThreads.nodes[${i}]`));
-}
-
-/**
- * Decision 14 guard: a thread may be auto-resolved only when it is
- * not already resolved, its first comment's marker fingerprint is
- * stale (task 7's `parseMarkers`), and every comment in the thread —
- * not just the first — was authored by the account this script runs
- * as. A single reply from anyone else means a live human
- * conversation, and the thread is left alone.
- */
-export function isResolvable(thread: ReviewThread, staleFingerprints: ReadonlySet<string>, selfLogin: string): boolean {
-  if (thread.isResolved) return false;
-  const first = thread.comments[0];
-  if (first === undefined) return false;
-  const [fingerprint] = parseMarkers(first.body);
-  if (fingerprint === undefined || !staleFingerprints.has(fingerprint)) return false;
-  return thread.comments.every((c) => c.authorLogin === selfLogin);
-}
+export const RESOLVE_REVIEW_THREAD_MUTATION=`mutation ResolveReviewThread($threadId: ID!) { resolveReviewThread(input: { threadId: $threadId }) { thread { id isResolved } } }`;
+export const UNRESOLVE_REVIEW_THREAD_MUTATION=`mutation UnresolveReviewThread($threadId: ID!) { unresolveReviewThread(input: { threadId: $threadId }) { thread { id isResolved } } }`;
+export interface ReviewThreadComment{readonly authorLogin:string|null;readonly body:string}export interface ReviewThread{readonly id:string;readonly isResolved:boolean;readonly isOutdated:boolean;readonly comments:readonly ReviewThreadComment[]}
+export class ThreadsParseError extends Error{constructor(){super("invalid_github_thread_response");this.name="ThreadsParseError";}}
+export const MAX_REVIEW_THREADS=100,MAX_THREAD_COMMENTS=50,MAX_THREAD_BODY_CHARS=1_000_000;
+const ID=/^[A-Za-z0-9_=-]{1,256}$/,LOGIN=/^[A-Za-z0-9][A-Za-z0-9-]*(?:\[bot\])?$/;
+const invalid=():never=>{throw new ThreadsParseError();};
+function closed(value:unknown,keys:readonly string[]):Record<string,unknown>{if(typeof value!=="object"||value===null||Array.isArray(value))return invalid();const record=value as Record<string,unknown>;if(Object.keys(record).sort().join("\0")!==[...keys].sort().join("\0"))return invalid();return record;}
+function text(value:unknown,max:number,pattern?:RegExp):string{if(typeof value!=="string"||value.length<1||value.length>max||value.includes("\0")||(pattern!==undefined&&!pattern.test(value)))return invalid();return value;}
+function bool(value:unknown):boolean{if(typeof value!=="boolean")return invalid();return value;}
+function page(value:unknown):void{const pageInfo=closed(value,["hasNextPage"]);if(typeof pageInfo.hasNextPage!=="boolean"||pageInfo.hasNextPage)return invalid();}
+function parseComment(value:unknown):ReviewThreadComment{const item=closed(value,["author","body"]),author=item.author===null?null:closed(item.author,["login"]),authorLogin=author===null?null:text(author.login,100,LOGIN);if(typeof item.body!=="string"||item.body.length>MAX_THREAD_BODY_CHARS||item.body.includes("\0"))return invalid();return Object.freeze({authorLogin,body:item.body});}
+function parseThread(value:unknown):ReviewThread{const item=closed(value,["id","isResolved","isOutdated","comments"]),connection=closed(item.comments,["nodes","pageInfo"]);page(connection.pageInfo);if(!Array.isArray(connection.nodes)||connection.nodes.length>MAX_THREAD_COMMENTS)return invalid();return Object.freeze({id:text(item.id,256,ID),isResolved:bool(item.isResolved),isOutdated:bool(item.isOutdated),comments:Object.freeze(connection.nodes.map(parseComment))});}
+export function parseThreads(value:unknown):ReviewThread[]{const root=closed(value,["data"]),data=closed(root.data,["repository"]),repository=closed(data.repository,["pullRequest"]),pullRequest=closed(repository.pullRequest,["reviewThreads"]),connection=closed(pullRequest.reviewThreads,["nodes","pageInfo"]);page(connection.pageInfo);if(!Array.isArray(connection.nodes)||connection.nodes.length>MAX_REVIEW_THREADS)return invalid();const result=connection.nodes.map(parseThread);if(new Set(result.map(item=>item.id)).size!==result.length)return invalid();return Object.freeze(result) as unknown as ReviewThread[];}
+function parseMutation(value:unknown,field:"resolveReviewThread"|"unresolveReviewThread",requestedId:string,expected:boolean):true{if(!ID.test(requestedId))return invalid();const root=closed(value,["data"]),data=closed(root.data,[field]),mutation=closed(data[field],["thread"]),node=closed(mutation.thread,["id","isResolved"]);if(node.id!==requestedId||node.isResolved!==expected)return invalid();return true;}
+export function parseResolvedThread(value:unknown,requestedId:string):true{return parseMutation(value,"resolveReviewThread",requestedId,true);}export function parseUnresolvedThread(value:unknown,requestedId:string):true{return parseMutation(value,"unresolveReviewThread",requestedId,false);}
+export function isResolvable(thread:ReviewThread,stale:ReadonlySet<string>,self:string):boolean;
+export function isResolvable(thread:ReviewThread,stale:ReadonlySet<string>,self:string,locale:Locale):boolean;
+export function isResolvable(thread:ReviewThread,stale:ReadonlySet<string>,self:string,locale?:Locale):boolean{try{if(!thread||!ID.test(thread.id)||thread.isResolved||!Array.isArray(thread.comments)||thread.comments.length<1||thread.comments.length>MAX_THREAD_COMMENTS||!LOGIN.test(self)||self.length>100||(locale!==undefined&&!SUPPORTED_LOCALES.includes(locale)))return false;if(!thread.comments.every(item=>item&&item.authorLogin===self&&typeof item.body==="string"&&item.body.length<=MAX_THREAD_BODY_CHARS))return false;const body=thread.comments[0]!.body;if(locale===undefined)return parseMarkers(body).some(fingerprint=>stale.has(fingerprint));return parseFindingMarkers(body).some(found=>stale.has(found.fingerprint)&&(found.version==="v1"||found.locale===locale));}catch{return false;}}
