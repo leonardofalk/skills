@@ -1,87 +1,19 @@
-import { readFileSync } from 'node:fs';
-import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { parseDiff } from './lib/hunks.ts';
-import { buildReviewPayload, type ReviewPayload } from './lib/review-payload.ts';
-import type { AggregateOutput } from './aggregate.ts'; // type-only: never executes the CLI module
-
-export interface GhResult { code: number; stdout: string; stderr: string }
-export type GhRunner = (args: string[], stdin: string) => Promise<GhResult>;
-
-export const defaultGhRunner: GhRunner = (args, stdin) =>
-  new Promise((resolve) => {
-    const child = spawn('gh', args, { stdio: ['pipe', 'pipe', 'pipe'] });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', (chunk) => { stdout += String(chunk); });
-    child.stderr.on('data', (chunk) => { stderr += String(chunk); });
-    child.on('error', (err) => resolve({ code: 1, stdout, stderr: String(err) }));
-    child.on('close', (code) => resolve({ code: code ?? 1, stdout, stderr }));
-    child.stdin.end(stdin);
-  });
-
-export function parseCliArgs(argv: string[]): { pr: number; aggregatePath: string; diffPath: string } {
-  const flags = new Map<string, string>();
-  for (let i = 0; i < argv.length; i += 2) {
-    const key = argv[i];
-    const value = argv[i + 1];
-    if (!key?.startsWith('--') || value === undefined) throw new Error(`unpaired argument: ${key ?? '(none)'}`);
-    flags.set(key, value);
-  }
-  const pr = Number(flags.get('--pr'));
-  const aggregatePath = flags.get('--aggregate');
-  const diffPath = flags.get('--diff');
-  if (!Number.isInteger(pr) || pr <= 0) throw new Error('--pr must be a positive integer');
-  if (!aggregatePath) throw new Error('--aggregate <path> is required');
-  if (!diffPath) throw new Error('--diff <path> is required');
-  return { pr, aggregatePath, diffPath };
-}
-
-function readAggregate(path: string): AggregateOutput {
-  const parsed = JSON.parse(readFileSync(path, 'utf8')) as AggregateOutput;
-  const bad =
-    !Array.isArray(parsed.toPost) || !Array.isArray(parsed.overflow) ||
-    typeof parsed.verdict !== 'string' || typeof parsed.total !== 'number' ||
-    typeof parsed.unverified !== 'number' || parsed.perCriterion === null ||
-    typeof parsed.perCriterion !== 'object';
-  if (bad) throw new Error(`${path}: not a serialized AggregateOutput`);
-  return parsed;
-}
-
-export async function main(argv: string[], gh: GhRunner = defaultGhRunner): Promise<number> {
-  let payload: ReviewPayload;
-  let pr: number;
-  let unanchoredCount: number;
-  try {
-    const opts = parseCliArgs(argv);
-    pr = opts.pr;
-    const aggregate = readAggregate(opts.aggregatePath);
-    const built = buildReviewPayload(aggregate, parseDiff(readFileSync(opts.diffPath, 'utf8')));
-    payload = built.payload;
-    unanchoredCount = built.unanchored.length;
-  } catch (err) {
-    console.error(`submit-review: ${err instanceof Error ? err.message : String(err)}`);
-    return 1;
-  }
-  const res = await gh(
-    ['api', '--method', 'POST', `/repos/{owner}/{repo}/pulls/${pr}/reviews`, '--input', '-'],
-    JSON.stringify(payload),
-  );
-  if (res.code !== 0) {
-    console.error(`submit-review: gh exited ${res.code}: ${res.stderr.trim()}`);
-    return 2;
-  }
-  const review = JSON.parse(res.stdout) as { id?: number; html_url?: string };
-  console.log(JSON.stringify({
-    event: payload.event,
-    reviewId: review.id ?? null,
-    htmlUrl: review.html_url ?? null,
-    inlineCount: payload.comments?.length ?? 0,
-    unanchoredCount,
-  }));
-  return 0;
-}
-
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  process.exitCode = await main(process.argv.slice(2));
-}
+import {spawn} from "node:child_process";import {readFileSync} from "node:fs";import {fileURLToPath} from "node:url";
+import type {AggregateOutput} from "./aggregate.ts";import {SpawnGhRunner,type GhResult as ReadGhResult,type GhRunner as ReadGhRunner,readGitHubPublicationSnapshot,type GitHubPublicationSnapshot} from "./lib/gh.ts";import {parseDiff} from "./lib/hunks.ts";import type {Locale} from "./lib/invocation.ts";import type {PublicationPlan} from "./lib/publication-plan.ts";import {createPublicationExpectation,decidePublicationResume,errorMarker,reconcilePublicationState,reviewMarker,shouldPostError,summaryMarker,type PublicationExpectation,type PublicationState,type PublicationSummaryArtifact,type StablePublicationErrorCode} from "./lib/publication-state.ts";import {buildReviewPayload,renderSafeError,type ReviewComment,type ReviewPayload} from "./lib/review-payload.ts";import {resolveStaleThreads,type ThreadPublicationRunner} from "./resolve-threads.ts";import {SEVERITIES,type Severity} from "./lib/types.ts";
+export interface GhResult{readonly code:number;readonly stdout:string;readonly stderr:string}export type GhRunner=(args:string[],stdin:string)=>Promise<GhResult>;export const MAX_GH_WRITE_STDOUT_BYTES=1024*1024,MAX_GH_WRITE_STDERR_BYTES=256*1024,MAX_GH_READ_JSON_BYTES=4*1024*1024;
+type ChildLike={readonly stdout:{on:(e:"data",f:(x:unknown)=>void)=>unknown;destroy:()=>void};readonly stderr:{on:(e:"data",f:(x:unknown)=>void)=>unknown;destroy:()=>void};readonly stdin:{end:(x:string)=>void;on:(e:"error",f:()=>void)=>unknown};on:(e:"error"|"close",f:(x?:number|null)=>void)=>unknown;kill:()=>unknown};type Start=(command:string,args:string[],options:{stdio:["pipe","pipe","pipe"];shell:false})=>ChildLike;
+const failed=Object.freeze({code:1,stdout:"",stderr:""});
+export function createGhWriter(start:Start=(command,args,options)=>spawn(command,args,options) as unknown as ChildLike):GhRunner{return(args,stdin)=>new Promise(resolve=>{let child:ChildLike;try{child=start("gh",[...args],{stdio:["pipe","pipe","pipe"],shell:false});}catch{resolve(failed);return;}let out:Buffer[]=[],err:Buffer[]=[],outBytes=0,errBytes=0,settled=false;const done=(value:GhResult)=>{if(!settled){settled=true;resolve(Object.freeze(value));}},overflow=()=>{out=[];err=[];child.stdout.destroy();child.stderr.destroy();child.kill();done(failed);},collect=(channel:"out"|"err",max:number)=>(chunk:unknown)=>{if(settled)return;const part=Buffer.isBuffer(chunk)?chunk:Buffer.from(String(chunk)),size=(channel==="out"?outBytes:errBytes)+part.length;if(size>max){overflow();return;}if(channel==="out"){outBytes=size;out=[...out,part];}else{errBytes=size;err=[...err,part];}};child.stdout.on("data",collect("out",MAX_GH_WRITE_STDOUT_BYTES));child.stderr.on("data",collect("err",MAX_GH_WRITE_STDERR_BYTES));child.stdin.on("error",()=>done(failed));child.on("error",()=>done(failed));child.on("close",code=>done({code:Number.isInteger(code)?code as number:1,stdout:Buffer.concat(out).toString("utf8"),stderr:Buffer.concat(err).toString("utf8")}));child.stdin.end(stdin);});}
+export const defaultGhRunner:GhRunner=createGhWriter();
+export function parseCliArgs(argv:string[]):Readonly<{pr:number;aggregatePath:string;diffPath:string}>{const flags=new Map<string,string>();for(let i=0;i<argv.length;i+=2){const key=argv[i],value=argv[i+1];if(!key?.startsWith("--")||value===undefined)throw new Error("invalid_input");flags.set(key,value);}const pr=Number(flags.get("--pr")),aggregatePath=flags.get("--aggregate"),diffPath=flags.get("--diff");if(!Number.isSafeInteger(pr)||pr<1||!aggregatePath||!diffPath)throw new Error("invalid_input");return Object.freeze({pr,aggregatePath,diffPath});}
+function boundedFile(path:string):string{const text=readFileSync(path,"utf8");if(Buffer.byteLength(text)>MAX_GH_READ_JSON_BYTES)throw new Error("invalid_input");return text;}function aggregate(path:string):AggregateOutput{const value=JSON.parse(boundedFile(path)) as AggregateOutput;buildReviewPayload(value,[]);return value;}function closedResult(value:unknown,outMax=MAX_GH_WRITE_STDOUT_BYTES,errMax=MAX_GH_WRITE_STDERR_BYTES):GhResult|null{if(typeof value!=="object"||value===null||Array.isArray(value))return null;const x=value as Record<string,unknown>;if(Object.keys(x).sort().join("\0")!=="code\0stderr\0stdout"||!Number.isInteger(x.code)||(x.code as number)<0||(x.code as number)>255||typeof x.stdout!=="string"||typeof x.stderr!=="string"||Buffer.byteLength(x.stdout)>outMax||Buffer.byteLength(x.stderr)>errMax)return null;return Object.freeze({code:x.code as number,stdout:x.stdout,stderr:x.stderr});}
+export async function main(argv:string[],gh:GhRunner=defaultGhRunner):Promise<number>{let pr=0,payload:ReviewPayload,unanchored=0;try{const options=parseCliArgs(argv),built=buildReviewPayload(aggregate(options.aggregatePath),parseDiff(boundedFile(options.diffPath)));pr=options.pr;payload=built.payload;unanchored=built.unanchored.length;}catch{console.error("submit-review: invalid_input");return 1;}let raw:unknown;try{raw=await gh(["api","--method","POST",`/repos/{owner}/{repo}/pulls/${pr}/reviews`,"--input","-"],JSON.stringify(payload));}catch{raw=null;}const result=closedResult(raw);if(result===null||result.code!==0){console.error("submit-review: github_write_failed");return 2;}try{const value=JSON.parse(result.stdout) as Record<string,unknown>;if(!Number.isSafeInteger(value.id)||(value.id as number)<1||typeof value.html_url!=="string"||!new RegExp(`^https://github\\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/pull/${pr}#pullrequestreview-${value.id}$`).test(value.html_url))throw new Error();console.log(JSON.stringify({event:payload.event,reviewId:value.id,htmlUrl:value.html_url,inlineCount:payload.comments?.length??0,unanchoredCount:unanchored}));return 0;}catch{console.error("submit-review: github_response_invalid");return 2;}}
+export interface PublicationRunner extends ThreadPublicationRunner{}export type PublicationStatus="completed"|"partial"|"failed";export interface PublishedSafeError{readonly stage:"summary"|"review"|"threads"|"reply";readonly code:StablePublicationErrorCode;readonly message:string}export interface PublicationResult{readonly status:PublicationStatus;readonly locale:Locale;readonly score:number;readonly verdict:"APPROVE"|"COMMENT";readonly runFingerprint:string;readonly summaryUrl:string|null;readonly reviewUrl:string|null;readonly inline:number;readonly unanchored:number;readonly unverified:number;readonly severity:Readonly<Record<Severity,number>>;readonly resolvedThreads:number;readonly unansweredQuestions:number;readonly commentsNotPublished:number;readonly errors:readonly PublishedSafeError[]}export interface MaterializedReviewPayload extends ReviewPayload{readonly commit_id:string;readonly comments:readonly ReviewComment[]}
+const freeze=<T>(value:T):T=>{if(value&&typeof value==="object"&&!Object.isFrozen(value)){for(const item of Object.values(value as Record<string,unknown>))freeze(item);Object.freeze(value);}return value;},add=(list:readonly StablePublicationErrorCode[],code:StablePublicationErrorCode):readonly StablePublicationErrorCode[]=>list.includes(code)?list:Object.freeze([...list,code]);
+function safe(locale:Locale,code:StablePublicationErrorCode):PublishedSafeError{if(code==="summary_create_failed")return freeze({stage:"summary",code,message:renderSafeError(locale,{stage:"summary",code})});if(code==="review_publish_failed")return freeze({stage:"review",code,message:renderSafeError(locale,{stage:"review",code})});if(code==="thread_resolution_failed")return freeze({stage:"threads",code,message:renderSafeError(locale,{stage:"threads",code})});return freeze({stage:"reply",code,message:renderSafeError(locale,{stage:"reply",code:"error_reply_failed"})});}
+export function materializeReviewPayload(plan:PublicationPlan,headSha:string,expectation:PublicationExpectation,summary:PublicationSummaryArtifact|null,summaryFailure?:PublishedSafeError):MaterializedReviewPayload{const expected=createPublicationExpectation(plan,headSha);if(expected.runFingerprint!==expectation.runFingerprint)throw new Error("invalid_publication_state");const comments=Object.freeze(plan.comments.map(x=>Object.freeze({path:x.path,line:x.line,side:x.side,body:x.markdown}))),linked=summary?.source==="file-comment"?plan.reviewBodyMarkdown.replace("{{MAIN_SUMMARY_URL}}",summary.url):null,body=linked??[plan.summaryMarkdown,summaryFailure?.message,summaryFailure?errorMarker(expectation.runFingerprint,"summary_create_failed"):null,summaryMarker(expectation.runFingerprint)].filter((x):x is string=>x!==undefined&&x!==null).join("\n\n");return freeze({event:plan.verdict,commit_id:headSha,body:`${body}\n\n${reviewMarker(expectation.runFingerprint)}`,comments});}
+type Current=Readonly<{snapshot:GitHubPublicationSnapshot;state:PublicationState}>;function stateCodes(expectation:PublicationExpectation,state:PublicationState):readonly StablePublicationErrorCode[]{let codes:readonly StablePublicationErrorCode[]=Object.freeze([...state.reportedErrors]);if(expectation.summaryDestination==="file-comment"&&state.summary?.source==="review-body")codes=add(codes,"summary_create_failed");return codes;}
+export async function publishPlan(plan:PublicationPlan,headSha:string,runner?:PublicationRunner):Promise<PublicationResult>{const expectation=createPublicationExpectation(plan,headSha),actual=runner??freeze({read:new SpawnGhRunner(),write:freeze({run:defaultGhRunner})}),boundedRead:ReadGhRunner={run(args){let raw:unknown;try{raw=actual.read.run([...args]);}catch{throw new Error("github_read_failed");}const value=closedResult(raw,MAX_GH_READ_JSON_BYTES,MAX_GH_READ_JSON_BYTES);if(value===null)throw new Error("github_response_invalid");return value as ReadGhResult;}},refresh=():Current=>{const snapshot=readGitHubPublicationSnapshot(plan.pr,boundedRead),state=reconcilePublicationState(expectation,snapshot);return freeze({snapshot,state});};let current:Current|null=null,codes:readonly StablePublicationErrorCode[]=Object.freeze([]),resolved=0,summaryUnavailable=false;const sync=(value:Current)=>{current=value;for(const code of stateCodes(expectation,value.state))codes=add(codes,code);},write=async(args:string[],stdin:string):Promise<GhResult>=>{let raw:unknown;try{raw=await actual.write.run([...args],stdin);}catch{raw=null;}return closedResult(raw)??failed;},result=():PublicationResult=>{const state=current?.state??null,errors=Object.freeze(codes.map(code=>safe(plan.locale,code))),severity=Object.freeze(Object.fromEntries(SEVERITIES.map(level=>[level,[...plan.comments,...plan.unanchored].filter(x=>x.severity===level).length])) as Record<Severity,number>),later=errors.some(x=>x.code!=="summary_create_failed"),status:PublicationStatus=state?.review?(later?"partial":"completed"):state?.summary?"partial":"failed";return freeze({status,locale:plan.locale,score:plan.total,verdict:plan.verdict,runFingerprint:expectation.runFingerprint,summaryUrl:state?.summary?.source==="file-comment"?state.summary.url:null,reviewUrl:state?.review?.url??null,inline:state?.review?plan.comments.length:0,unanchored:plan.unanchored.length,unverified:plan.unverified,severity,resolvedThreads:resolved,unansweredQuestions:plan.unansweredQuestions.length,commentsNotPublished:state?.review?0:plan.comments.length,errors});},postError=async(code:StablePublicationErrorCode)=>{codes=add(codes,code);try{sync(refresh());}catch{codes=add(codes,"error_reply_failed");return;}const target=current!.state.summary;if(target?.source!=="file-comment"||target.replyTargetId===null||!shouldPostError(current!.state,code))return;const body=`${safe(plan.locale,code).message}\n\n${errorMarker(expectation.runFingerprint,code)}`,args=["api","--method","POST",`repos/{owner}/{repo}/pulls/${plan.pr}/comments/${target.replyTargetId}/replies`,"--input","-"];try{await write(args,JSON.stringify({body}));sync(refresh());if(!current!.state.reportedErrors.includes(code))codes=add(codes,"error_reply_failed");}catch{codes=add(codes,"error_reply_failed");}};
+try{sync(refresh());}catch{codes=add(codes,plan.summaryDestination==="file-comment"?"summary_create_failed":"review_publish_failed");return result();}
+for(let step=0;step<6;step++){const next=decidePublicationResume(expectation,current!.state,plan.toResolve.length,summaryUnavailable).next;if(next==="complete")return result();if(next==="create-summary"){try{sync(refresh());const path=expectation.summaryFilePath!;await write(["api","--method","POST",`repos/{owner}/{repo}/pulls/${plan.pr}/comments`,"--input","-"],JSON.stringify({body:`${plan.summaryMarkdown}\n\n${summaryMarker(expectation.runFingerprint)}`,commit_id:headSha,path,subject_type:"file"}));sync(refresh());}catch{codes=add(codes,"summary_create_failed");return result();}if(current!.state.summary===null){summaryUnavailable=true;codes=add(codes,"summary_create_failed");}continue;}if(next==="publish-review"){try{sync(refresh());const failure=codes.includes("summary_create_failed")?safe(plan.locale,"summary_create_failed"):undefined,payload=materializeReviewPayload(plan,headSha,expectation,current!.state.summary,failure);await write(["api","--method","POST",`repos/{owner}/{repo}/pulls/${plan.pr}/reviews`,"--input","-"],JSON.stringify(payload));sync(refresh());}catch{codes=add(codes,"review_publish_failed");return result();}if(current!.state.review===null){await postError("review_publish_failed");return result();}continue;}let reconciliationFailed=false;const threadRunner:ThreadPublicationRunner=freeze({read:boundedRead,write:freeze({run:async(args:string[],stdin:string)=>{try{sync(refresh());}catch{reconciliationFailed=true;return failed;}const value=await write(args,stdin);try{sync(refresh());}catch{reconciliationFailed=true;}return value;}})});const threadResult=await resolveStaleThreads({runner:threadRunner,pr:plan.pr,ownerLogin:current!.snapshot.viewerLogin,locale:plan.locale,staleFingerprints:plan.toResolve,beforeMutation:async()=>{try{sync(refresh());}catch{reconciliationFailed=true;throw new Error("reconciliation_failed");}}});resolved=threadResult.resolved;try{sync(refresh());}catch{reconciliationFailed=true;}if(threadResult.failed>0||reconciliationFailed)await postError("thread_resolution_failed");return result();}codes=add(codes,"review_publish_failed");return result();}
+if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1])process.exitCode=await main(process.argv.slice(2));
