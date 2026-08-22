@@ -2,7 +2,7 @@
 task: 8
 slug: end-to-end-verification
 requires: [7]
-status: pending
+status: done
 model: sonnet
 effort: high
 files:
