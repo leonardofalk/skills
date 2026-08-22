@@ -16,9 +16,11 @@
       },
       "category": "Productivity"
     },
-    {
-      "name": "lgtm",
-      "source": {
+   {
+     "name": "lgtm",
+      "version": "0.2.0",
+      "description": "Review GitHub PRs with localized feedback, exact previews, fully non-interactive automation, and idempotent inline publication.",
+     "source": {
         "source": "local",
         "path": "./plugins/lgtm"
       },

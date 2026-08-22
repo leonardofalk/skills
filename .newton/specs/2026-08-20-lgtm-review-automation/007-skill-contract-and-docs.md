@@ -2,7 +2,7 @@
 task: 7
 slug: skill-contract-and-docs
 requires: [1, 2, 3, 4, 5, 6]
-status: pending
+status: done
 model: opus
 effort: high
 files:
