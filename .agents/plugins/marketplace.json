@@ -18,7 +18,7 @@
     },
    {
      "name": "lgtm",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Review GitHub PRs with localized feedback, exact previews, fully non-interactive automation, and idempotent inline publication.",
      "source": {
         "source": "local",

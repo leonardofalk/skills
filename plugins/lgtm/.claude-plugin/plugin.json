@@ -1,7 +1,7 @@
 {
   "name": "lgtm",
   "description": "Review GitHub PRs with localized feedback, exact previews, fully non-interactive automation, and idempotent inline publication.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": {
     "name": "Leonardo",
     "email": "leonardo.falk@hotmail.com"

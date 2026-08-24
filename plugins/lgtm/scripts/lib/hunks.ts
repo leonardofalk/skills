@@ -18,6 +18,7 @@ export interface Hunk {
 export interface FileDiff {
   path: string;
   oldPath: string | null;
+  isDeleted: boolean;
   isBinary: boolean;
   hunks: Hunk[];
   sizeBytes: number;
@@ -51,6 +52,7 @@ function parseFileBlock(raw: string): FileDiff {
   const headerMatch = headerLine.match(GIT_HEADER_RE);
   let path: string | null = headerMatch ? headerMatch[1] : null;
   let oldPath: string | null = null;
+  let isDeleted = false;
   let isBinary = false;
   const hunks: Hunk[] = [];
   let hunk: Hunk | null = null;
@@ -73,6 +75,10 @@ function parseFileBlock(raw: string): FileDiff {
     if (line.startsWith('Binary files ') || line === 'GIT binary patch') {
       isBinary = true;
       hunk = null;
+      continue;
+    }
+    if (line === '+++ /dev/null') {
+      isDeleted = true;
       continue;
     }
     if (line.startsWith('@@ ')) {
@@ -113,7 +119,7 @@ function parseFileBlock(raw: string): FileDiff {
   if (path === null) {
     throw new HunkParseError(`could not resolve file path from header: "${headerLine}"`);
   }
-  return { path, oldPath, isBinary, hunks, sizeBytes: Buffer.byteLength(raw) };
+  return { path, oldPath, isDeleted, isBinary, hunks, sizeBytes: Buffer.byteLength(raw) };
 }
 
 export function isCommentable(
