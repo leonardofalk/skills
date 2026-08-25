@@ -125,8 +125,6 @@ const REVIEW_STATES = new Set<GitHubReviewState>(
 const COMMENT_KEYS = ["author_login", "body", "commit_id", "html_url", "id",
   "in_reply_to_id", "line", "path", "side", "subject_type"] as const;
 const REVIEW_KEYS = ["author_login", "body", "commit_id", "html_url", "id", "state"] as const;
-const COMMENTS_JQ = "map(.[]) | map({id,body,html_url,author_login:.user.login,commit_id,path,line,side,subject_type,in_reply_to_id})";
-const REVIEWS_JQ = "map(.[]) | map({id,body,html_url,author_login:.user.login,commit_id,state})";
 
 function boundary(code: GitHubBoundaryErrorCode): never { throw new GitHubBoundaryError(code); }
 function record(value: unknown, keys: readonly string[]): Record<string, unknown> {
@@ -138,6 +136,29 @@ function record(value: unknown, keys: readonly string[]): Record<string, unknown
     return boundary("github_response_invalid");
   }
   return result;
+}
+function rawRecord(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return boundary("github_response_invalid");
+  return value as Record<string, unknown>;
+}
+function flattenedPages(value: unknown): readonly unknown[] {
+  if (!Array.isArray(value) || value.some((page) => !Array.isArray(page))) return boundary("github_response_invalid");
+  return Object.freeze(value.flat());
+}
+function authorLogin(value: Record<string, unknown>): unknown {
+  if (value.user === null) return null;
+  return rawRecord(value.user).login;
+}
+function projectedComment(value: unknown): Record<string, unknown> {
+  const raw = rawRecord(value);
+  return { id: raw.id, body: raw.body, html_url: raw.html_url, author_login: authorLogin(raw),
+    commit_id: raw.commit_id, path: raw.path, line: raw.line, side: raw.side,
+    subject_type: raw.subject_type, in_reply_to_id: raw.in_reply_to_id };
+}
+function projectedReview(value: unknown): Record<string, unknown> {
+  const raw = rawRecord(value);
+  return { id: raw.id, body: raw.body, html_url: raw.html_url, author_login: authorLogin(raw),
+    commit_id: raw.commit_id, state: raw.state };
 }
 function positiveId(value: unknown): number {
   if (!Number.isSafeInteger(value) || (value as number) < 1) return boundary("github_response_invalid");
@@ -220,13 +241,10 @@ export function readGitHubPublicationSnapshot(
   if (!Number.isSafeInteger(pr) || pr < 1) return boundary("github_arguments_invalid");
   const viewer = record(json(runner, ["api", "user", "--jq", "{login: .login}"]), ["login"]);
   const commentsRaw = json(runner, ["api", "--paginate", "--slurp",
-    `repos/{owner}/{repo}/pulls/${pr}/comments`, "--jq", COMMENTS_JQ]);
+    `repos/{owner}/{repo}/pulls/${pr}/comments`]);
   const reviewsRaw = json(runner, ["api", "--paginate", "--slurp",
-    `repos/{owner}/{repo}/pulls/${pr}/reviews`, "--jq", REVIEWS_JQ]);
-  if (!Array.isArray(commentsRaw) || !Array.isArray(reviewsRaw)) {
-    return boundary("github_response_invalid");
-  }
+    `repos/{owner}/{repo}/pulls/${pr}/reviews`]);
   return Object.freeze({ pr, viewerLogin: login(viewer.login, false) as string,
-    comments: Object.freeze(commentsRaw.map((v) => commentRecord(v, pr))),
-    reviews: Object.freeze(reviewsRaw.map((v) => reviewRecord(v, pr))) });
+    comments: Object.freeze(flattenedPages(commentsRaw).map((v) => commentRecord(projectedComment(v), pr))),
+    reviews: Object.freeze(flattenedPages(reviewsRaw).map((v) => reviewRecord(projectedReview(v), pr))) });
 }

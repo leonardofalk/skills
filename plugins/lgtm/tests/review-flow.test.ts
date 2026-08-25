@@ -97,8 +97,8 @@
         if (this.#fail("snapshot-throw")) throw new Error(LEAKS.join(" "));
         return readOk(JSON.stringify({ login: SELF }));
       }
-      if (same(args, ["api", "--paginate", "--slurp", `repos/{owner}/{repo}/pulls/${PR}/comments`, "--jq", "map(.[]) | map({id,body,html_url,author_login:.user.login,commit_id,path,line,side,subject_type,in_reply_to_id})"])) return readOk(JSON.stringify(this.#state.comments));
-      if (same(args, ["api", "--paginate", "--slurp", `repos/{owner}/{repo}/pulls/${PR}/reviews`, "--jq", "map(.[]) | map({id,body,html_url,author_login:.user.login,commit_id,state})"])) return readOk(JSON.stringify(this.#state.reviews));
+      if (same(args, ["api", "--paginate", "--slurp", `repos/{owner}/{repo}/pulls/${PR}/comments`])) return readOk(JSON.stringify([this.#state.comments.map(({ author_login, ...comment }) => ({ ...comment, user: { login: author_login } }))]));
+      if (same(args, ["api", "--paginate", "--slurp", `repos/{owner}/{repo}/pulls/${PR}/reviews`])) return readOk(JSON.stringify([this.#state.reviews.map(({ author_login, ...review }) => ({ ...review, user: { login: author_login } }))]));
       if (same(args, ["repo", "view", "--json", "owner,name", "--jq", "{owner: .owner.login, repo: .name}"])) return readOk(JSON.stringify({ owner: "acme", repo: "repo" }));
       if (same(args, ["api", "graphql", "-f", `query=${QUERY}`, "-f", "owner=acme", "-f", "repo=repo", "-F", `number=${PR}`])) return readOk(JSON.stringify({ data: { repository: { pullRequest: { reviewThreads: { nodes: [{ id: "PRRT_1", isResolved: this.#state.threadResolved, isOutdated: false, comments: { nodes: [{ author: { login: SELF }, body: this.#threadBody }], pageInfo: { hasNextPage: false } } }], pageInfo: { hasNextPage: false } } } } } }));
       throw new Error("closed runner rejected read " + LEAKS.join(" "));

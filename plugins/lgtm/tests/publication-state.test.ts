@@ -74,14 +74,14 @@ const githubFixture = (
 ): GhRunner => ({ run(args: string[]): GhResult {
   calls.push([...args]);
   if (args[1] === "user") return { code: 0, stdout: JSON.stringify({ login: SELF }), stderr: "" };
-  if (args[3]?.endsWith("/comments")) return { code: 0, stdout: JSON.stringify([{
-    id: 7, body: "", html_url: commentUrl, author_login: SELF, commit_id: HEAD,
+  if (args[3]?.endsWith("/comments")) return { code: 0, stdout: JSON.stringify([[{
+    id: 7, body: "", html_url: commentUrl, user: { login: SELF }, commit_id: HEAD,
     path: "src/a.ts", line: null, side: null, subject_type: "file", in_reply_to_id: null,
-  }]), stderr: "" };
-  return { code: 0, stdout: JSON.stringify([{
-    id: 9, body: "", html_url: reviewUrl, author_login: SELF,
+  }]]), stderr: "" };
+  return { code: 0, stdout: JSON.stringify([[{
+    id: 9, body: "", html_url: reviewUrl, user: { login: SELF },
     commit_id: HEAD, state: "APPROVED",
-  }]), stderr: "" };
+  }]]), stderr: "" };
 } });
 
 test("derives deterministic plan-bound identity and fixed v2 markers", () => {
@@ -100,17 +100,15 @@ test("derives deterministic plan-bound identity and fixed v2 markers", () => {
   assert.throws(() => createPublicationExpectation(p, `${HEAD}00`), PublicationStateError);
 });
 
-test("reads exact projected schemas through unchanged object GhRunner arguments", () => {
+test("reads paginated raw GitHub schemas without CLI jq", () => {
   const calls: string[][] = [];
   const value = readGitHubPublicationSnapshot(42, githubFixture(undefined, undefined, calls));
   assert.deepEqual([value.viewerLogin, value.comments.length, value.reviews.length], [SELF, 1, 1]);
   assert.ok(Object.isFrozen(value) && Object.isFrozen(value.comments));
   assert.deepEqual(calls, [
     ["api", "user", "--jq", "{login: .login}"],
-    ["api", "--paginate", "--slurp", "repos/{owner}/{repo}/pulls/42/comments", "--jq",
-      "map(.[]) | map({id,body,html_url,author_login:.user.login,commit_id,path,line,side,subject_type,in_reply_to_id})"],
-    ["api", "--paginate", "--slurp", "repos/{owner}/{repo}/pulls/42/reviews", "--jq",
-      "map(.[]) | map({id,body,html_url,author_login:.user.login,commit_id,state})"],
+    ["api", "--paginate", "--slurp", "repos/{owner}/{repo}/pulls/42/comments"],
+    ["api", "--paginate", "--slurp", "repos/{owner}/{repo}/pulls/42/reviews"],
   ]);
 });
 
