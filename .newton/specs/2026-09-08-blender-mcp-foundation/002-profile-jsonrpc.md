@@ -2,7 +2,7 @@
 task: 2
 slug: profile-jsonrpc
 requires: [1]
-status: pending
+status: done
 files:
   - plugins/blender/scripts/lib/profile.ts
   - plugins/blender/scripts/lib/jsonrpc.ts
@@ -205,7 +205,7 @@ export interface BridgeProfileV1 { schemaVersion: 1; command: string; args: stri
 export const MIN_TIMEOUT_MS = 1_000 as const;
 export const MAX_TIMEOUT_MS = 60_000 as const;
 export type ProfileErrorCode = 'profile_read_failed' | 'profile_invalid_json' | 'profile_not_object' | 'profile_unknown_key' | 'profile_schema_version_invalid' | 'profile_command_invalid' | 'profile_args_invalid' | 'profile_env_invalid' | 'profile_env_secret_name' | 'profile_cwd_invalid' | 'profile_timeout_invalid';
-export class BridgeProfileError extends Error { constructor(readonly code: ProfileErrorCode, message: string) { super(message); this.name = 'BridgeProfileError'; } }
+export class BridgeProfileError extends Error { readonly code: ProfileErrorCode; constructor(code: ProfileErrorCode, message: string) { super(message); this.code = code; this.name = 'BridgeProfileError'; } }
 
 const keys = new Set(['schemaVersion', 'command', 'args', 'env', 'cwd', 'startupTimeoutMs', 'toolTimeoutMs']);
 const shells = new Set(['sh', 'bash', 'zsh', 'fish', 'cmd', 'cmd.exe', 'powershell', 'powershell.exe', 'pwsh', 'pwsh.exe']);
@@ -271,7 +271,7 @@ export interface JsonRpcFailureV2 { jsonrpc: '2.0'; id: JsonRpcId; error: { code
 export type JsonRpcResponseV2 = JsonRpcSuccessV2 | JsonRpcFailureV2;
 export const MAX_JSONRPC_LINE_BYTES = 1_048_576 as const;
 export type JsonRpcFrameErrorCode = 'jsonrpc_invalid_frame' | 'jsonrpc_invalid_response' | 'jsonrpc_response_id_mismatch';
-export class JsonRpcFrameError extends Error { constructor(readonly code: JsonRpcFrameErrorCode, message: string) { super(message); this.name = 'JsonRpcFrameError'; } }
+export class JsonRpcFrameError extends Error { readonly code: JsonRpcFrameErrorCode; constructor(code: JsonRpcFrameErrorCode, message: string) { super(message); this.code = code; this.name = 'JsonRpcFrameError'; } }
 
 const fail = (code: JsonRpcFrameErrorCode, message: string): never => { throw new JsonRpcFrameError(code, message); };
 const record = (value: unknown): Record<string, unknown> | undefined => typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
