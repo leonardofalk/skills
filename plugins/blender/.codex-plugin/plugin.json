@@ -1,0 +1,23 @@
+{
+  "name": "blender",
+  "version": "0.1.0",
+  "description": "Diagnose a configured Blender MCP bridge and capture read-only scene snapshots.",
+  "author": {
+    "name": "Leonardo",
+    "email": "leonardo.falk@hotmail.com"
+  },
+  "license": "UNLICENSED",
+  "interface": {
+    "displayName": "Blender",
+    "shortDescription": "Diagnose Blender MCP and capture read-only scene snapshots.",
+    "longDescription": "Provides deterministic setup and scene-inspection workflows for an existing Blender MCP bridge. It validates the bridge with a live scene read and captures compact, read-only scene metadata without changing Blender.",
+    "developerName": "Leonardo",
+    "category": "Productivity",
+    "capabilities": ["Interactive"],
+    "defaultPrompt": [
+      "Diagnose my configured Blender MCP bridge.",
+      "Capture a read-only snapshot of my current Blender scene.",
+      "Check whether Blender MCP can read my current scene."
+    ]
+  }
+}

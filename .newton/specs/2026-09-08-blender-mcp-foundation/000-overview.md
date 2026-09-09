@@ -1,7 +1,7 @@
 ---
 plan: blender-mcp-foundation
 created: 2026-09-08
-status: ready
+status: in_progress
 tasks: 6
 ---
 

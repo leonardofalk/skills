@@ -2,7 +2,7 @@
 task: 1
 slug: plugin-contract
 requires: []
-status: pending
+status: done
 files:
   - .claude-plugin/marketplace.json
   - .agents/plugins/marketplace.json
