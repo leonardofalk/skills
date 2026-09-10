@@ -2,7 +2,7 @@
 task: 3
 slug: stdio-session
 requires: [2]
-status: pending
+status: done
 files:
   - plugins/blender/scripts/lib/session.ts
   - plugins/blender/scripts/lib/tool-contracts.ts
