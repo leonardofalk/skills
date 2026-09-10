@@ -2,7 +2,7 @@
 task: 4
 slug: bridge-doctor
 requires: [3]
-status: pending
+status: done
 files:
   - plugins/blender/scripts/doctor.ts
   - plugins/blender/tests/doctor.test.ts
