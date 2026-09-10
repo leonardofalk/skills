@@ -2,7 +2,7 @@
 task: 5
 slug: scene-snapshot
 requires: [3]
-status: pending
+status: done
 files:
   - plugins/blender/scripts/lib/snapshot.ts
   - plugins/blender/scripts/snapshot.ts
