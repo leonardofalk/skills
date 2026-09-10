@@ -7,3 +7,6 @@ author:
 license: UNLICENSED
 manifest_version: 1
 kind: standalone
+skills:
+  - ./skills/setup
+  - ./skills/scene

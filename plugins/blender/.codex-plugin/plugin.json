@@ -7,6 +7,7 @@
     "email": "leonardo.falk@hotmail.com"
   },
   "license": "UNLICENSED",
+  "skills": "./skills/",
   "interface": {
     "displayName": "Blender",
     "shortDescription": "Diagnose Blender MCP and capture read-only scene snapshots.",

@@ -154,7 +154,7 @@ flowchart LR
 | 003 | stdio-session | 002 | `plugins/blender/scripts/lib/session.ts`, `plugins/blender/scripts/lib/tool-contracts.ts`, `plugins/blender/tests/session.test.ts`, `plugins/blender/tests/tool-contracts.test.ts` |
 | 004 | bridge-doctor | 003 | `plugins/blender/scripts/doctor.ts`, `plugins/blender/tests/doctor.test.ts` |
 | 005 | scene-snapshot | 003 | `plugins/blender/scripts/lib/snapshot.ts`, `plugins/blender/scripts/snapshot.ts`, `plugins/blender/tests/snapshot.test.ts` |
-| 006 | skill-orchestration | 004, 005 | `plugins/blender/.codex-plugin/plugin.json`, `plugins/blender/plugin.yaml`, `plugins/blender/skills/setup/SKILL.md`, `plugins/blender/skills/setup/references/windows-wsl.md`, `plugins/blender/skills/scene/SKILL.md`, `plugins/blender/README.md`, `plugins/blender/tests/cli-integration.test.ts` |
+| 006 | skill-orchestration | 004, 005 | `plugins/blender/.codex-plugin/plugin.json`, `plugins/blender/plugin.yaml`, `plugins/blender/tests/plugin-contract.test.ts`, `plugins/blender/skills/setup/SKILL.md`, `plugins/blender/skills/setup/references/windows-wsl.md`, `plugins/blender/skills/scene/SKILL.md`, `plugins/blender/README.md`, `plugins/blender/tests/cli-integration.test.ts` |
 
 The dependency graph has no same-wave file overlap: 001 → 002 → 003 →
 {004, 005} → 006. Each task is expected to stay within the configured 20 KB

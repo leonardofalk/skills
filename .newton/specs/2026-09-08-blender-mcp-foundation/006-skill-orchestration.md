@@ -2,10 +2,11 @@
 task: 6
 slug: skill-orchestration
 requires: [4, 5]
-status: pending
+status: done
 files:
   - plugins/blender/.codex-plugin/plugin.json
   - plugins/blender/plugin.yaml
+  - plugins/blender/tests/plugin-contract.test.ts
   - plugins/blender/skills/setup/SKILL.md
   - plugins/blender/skills/setup/references/windows-wsl.md
   - plugins/blender/skills/scene/SKILL.md
@@ -99,7 +100,7 @@ equivalent to Task 001's contract.
   every fake and every temporary file inside a fresh `mkdtempSync` directory,
   then remove that directory in `finally`.
 
-  The first subtest must assert all seven task-owned paths exist, parse the
+  The first subtest must assert all eight task-owned paths exist, parse the
   Codex JSON manifest and Hermes YAML manifest, and assert the Codex manifest's
   `skills` property is exactly `"./skills/"` and the Hermes `skills` property
   is exactly `["./skills/setup", "./skills/scene"]`. It must also assert that
@@ -272,7 +273,21 @@ equivalent to Task 001's contract.
   version number, the plugin description, capabilities, or any MCP-server
   configuration. Claude discovers the created skill directories by convention.
 
-- [ ] **Step 7: Write the plugin README**
+- [ ] **Step 7: Update the Codex manifest contract assertion**
+
+  After the skill directories exist and Step 6 has registered them in both
+  manifests, update `plugins/blender/tests/plugin-contract.test.ts`. Its Codex
+  manifest assertion must expect the existing contract plus the top-level
+  field:
+
+  ```ts
+  skills: './skills/',
+  ```
+
+  This task owns that assertion because it adds the field. Preserve every
+  other Task 001 contract assertion.
+
+- [ ] **Step 8: Write the plugin README**
 
   Create `plugins/blender/README.md`. Explain the two available skills in
   plain language: `blender:setup` diagnoses an existing bridge with one live
@@ -289,7 +304,7 @@ equivalent to Task 001's contract.
   authorization. Keep the K2 and all printer-specific decisions out of the
   README.
 
-- [ ] **Step 8: Run the focused integration test and confirm it passes**
+- [ ] **Step 9: Run the focused integration test and confirm it passes**
 
   Run from the repository root:
 
@@ -302,7 +317,7 @@ equivalent to Task 001's contract.
   snapshot artifact run, and both redaction cases pass without a running
   Blender instance.
 
-- [ ] **Step 9: Run repository verification**
+- [ ] **Step 10: Run repository verification**
 
   Run from the repository root:
 
@@ -316,7 +331,7 @@ equivalent to Task 001's contract.
   marketplace validation ends with `All manifests valid.` including the Codex
   skills link and Hermes skill-list paths.
 
-- [ ] **Step 10: Inspect the staged scope**
+- [ ] **Step 11: Inspect the staged scope**
 
   Run from the repository root:
 
@@ -324,15 +339,15 @@ equivalent to Task 001's contract.
   git status --short
   ```
 
-  Expected output: changes only to the seven paths in this task's frontmatter.
+  Expected output: changes only to the eight paths in this task's frontmatter.
   Stop and report an overlapping existing user change; do not replace it.
 
-- [ ] **Step 11: Commit the verified skill orchestration**
+- [ ] **Step 12: Commit the verified skill orchestration**
 
-  Stage only this task's seven files and create one commit:
+  Stage only this task's eight files and create one commit:
 
   ```bash
-  git add plugins/blender/.codex-plugin/plugin.json plugins/blender/plugin.yaml plugins/blender/skills/setup/SKILL.md plugins/blender/skills/setup/references/windows-wsl.md plugins/blender/skills/scene/SKILL.md plugins/blender/README.md plugins/blender/tests/cli-integration.test.ts
+  git add plugins/blender/.codex-plugin/plugin.json plugins/blender/plugin.yaml plugins/blender/tests/plugin-contract.test.ts plugins/blender/skills/setup/SKILL.md plugins/blender/skills/setup/references/windows-wsl.md plugins/blender/skills/scene/SKILL.md plugins/blender/README.md plugins/blender/tests/cli-integration.test.ts
   git commit -m "feat(blender): add setup and scene skills"
   ```
 

@@ -61,7 +61,7 @@ test('publishes the Blender contract in every marketplace format', () => {
   const hermesManifest = parse(readFileSync(join(ROOT, 'plugins/blender/plugin.yaml'), 'utf8'));
 
   assert.deepEqual(claudeManifest, SHARED);
-  assert.deepEqual(codexManifest, { ...SHARED, interface: INTERFACE });
+  assert.deepEqual(codexManifest, { ...SHARED, interface: INTERFACE, skills: './skills/' });
   assert.deepEqual(entry(claudeMarketplace.plugins, PLUGIN), {
     ...SHARED,
     category: 'productivity',
@@ -73,7 +73,12 @@ test('publishes the Blender contract in every marketplace format', () => {
     policy: { installation: 'AVAILABLE', authentication: 'ON_INSTALL' },
     category: INTERFACE.category,
   });
-  assert.deepEqual(hermesManifest, { ...SHARED, manifest_version: 1, kind: 'standalone' });
+  assert.deepEqual(hermesManifest, {
+    ...SHARED,
+    manifest_version: 1,
+    kind: 'standalone',
+    skills: ['./skills/setup', './skills/scene'],
+  });
   const output = execFileSync(process.execPath, ['scripts/validate-marketplaces.ts'], {
     cwd: ROOT,
     encoding: 'utf8',
