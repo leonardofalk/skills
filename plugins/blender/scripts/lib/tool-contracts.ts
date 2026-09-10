@@ -81,7 +81,7 @@ export function parseToolListResult(result: unknown): readonly McpToolDefinition
   const tools: McpToolDefinitionV1[] = [];
   for (const item of root.tools) {
     const tool = plainRecord(item);
-    if (tool === undefined || !hasOnly(tool, ['name', 'description', 'inputSchema']) || !validName(tool.name)) {
+    if (tool === undefined || !hasOnly(tool, ['name', 'description', 'inputSchema', 'outputSchema', 'annotations']) || !validName(tool.name)) {
       return fail('tool_list_invalid', 'tool list is invalid');
     }
     if (seen.has(tool.name)) return fail('tool_list_invalid', 'tool list is invalid');
@@ -90,6 +90,12 @@ export function parseToolListResult(result: unknown): readonly McpToolDefinition
     }
     const schema = own(tool, 'inputSchema') ? plainRecord(tool.inputSchema) : undefined;
     if (own(tool, 'inputSchema') && schema === undefined) {
+      return fail('tool_list_invalid', 'tool list is invalid');
+    }
+    if (own(tool, 'outputSchema') && plainRecord(tool.outputSchema) === undefined) {
+      return fail('tool_list_invalid', 'tool list is invalid');
+    }
+    if (own(tool, 'annotations') && plainRecord(tool.annotations) === undefined) {
       return fail('tool_list_invalid', 'tool list is invalid');
     }
 

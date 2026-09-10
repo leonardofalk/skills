@@ -86,10 +86,10 @@ function standardServer(line: string, child: FakeChild): void {
       jsonrpc: '2.0',
       id: request.id,
       result: {
-        protocolVersion: '2025-03-26',
+        protocolVersion: '2024-11-05',
         serverInfo: { name: 'Blender Lab', version: '1.0.0' },
         capabilities: { tools: { listChanged: false } },
-        instructions: 'Read-only bridge',
+        instructions: 'Read-only bridge\nUse the documented tools.',
       },
     });
   } else if (request.method === 'tools/list') {
@@ -125,16 +125,16 @@ test('runs the direct-executable transcript in order with immutable initializati
   const called = await session.callTool('get_objects_summary');
 
   assert.deepEqual(child.lines.map(parse), [
-    { id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'blender-plugin', version: '0.1.0' } } },
+    { id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'blender-plugin', version: '0.1.0' } } },
     { method: 'notifications/initialized' },
     { id: 2, method: 'tools/list' },
     { id: 3, method: 'tools/call', params: { name: 'get_objects_summary', arguments: {} } },
   ].map((request) => ({ jsonrpc: '2.0', ...request })));
   assert.deepEqual(initialized, {
-    protocolVersion: '2025-03-26',
+    protocolVersion: '2024-11-05',
     serverInfo: { name: 'Blender Lab', version: '1.0.0' },
     capabilities: { tools: { listChanged: false } },
-    instructions: 'Read-only bridge',
+    instructions: 'Read-only bridge\nUse the documented tools.',
   });
   assert.ok(Object.isFrozen(initialized));
   assert.ok(Object.isFrozen(initialized.serverInfo));
@@ -206,7 +206,7 @@ test('deduplicates concurrent initialization and serializes tool calls', async (
   const first = session.initialize();
   const second = session.initialize();
   assert.equal(child.lines.length, 1);
-  child.respond({ jsonrpc: '2.0', id: initializeRequest?.id, result: { protocolVersion: '2025-03-26', serverInfo: { name: 'fake' }, capabilities: {} } });
+  child.respond({ jsonrpc: '2.0', id: initializeRequest?.id, result: { protocolVersion: '2024-11-05', serverInfo: { name: 'fake' }, capabilities: {} } });
   await Promise.all([first, second]);
   await session.initialize();
   assert.equal(child.lines.filter((line) => parse(line).method === 'initialize').length, 1);
@@ -259,7 +259,7 @@ test('maps remote errors without exposing remote messages', async () => {
 
   const toolChild = new FakeChild((line, child) => {
     const request = parse(line);
-    if (request.method === 'initialize') child.respond({ jsonrpc: '2.0', id: request.id, result: { protocolVersion: '2025-03-26', serverInfo: { name: 'fake' }, capabilities: {} } });
+    if (request.method === 'initialize') child.respond({ jsonrpc: '2.0', id: request.id, result: { protocolVersion: '2024-11-05', serverInfo: { name: 'fake' }, capabilities: {} } });
     if (request.method === 'tools/call') child.respond({ jsonrpc: '2.0', id: request.id, error: { code: -1, message: 'private remote tool message' } });
   });
   const { session } = await sessionFor(toolChild);
@@ -273,16 +273,16 @@ test('rejects every malformed initialization result as initialize_failed', async
     null,
     { protocolVersion: '', serverInfo: { name: 'fake' }, capabilities: {} },
     { protocolVersion: 'bad\nversion', serverInfo: { name: 'fake' }, capabilities: {} },
-    { protocolVersion: '2025-03-26', capabilities: {} },
-    { protocolVersion: '2025-03-26', serverInfo: { name: '' }, capabilities: {} },
-    { protocolVersion: '2025-03-26', serverInfo: { name: 'bad\rname' }, capabilities: {} },
-    { protocolVersion: '2025-03-26', serverInfo: { name: 'fake', extra: true }, capabilities: {} },
-    { protocolVersion: '2025-03-26', serverInfo: { name: 'fake', version: '' }, capabilities: {} },
-    { protocolVersion: '2025-03-26', serverInfo: { name: 'fake', version: 'bad\nversion' }, capabilities: {} },
-    { protocolVersion: '2025-03-26', serverInfo: { name: 'fake' }, capabilities: null },
-    { protocolVersion: '2025-03-26', serverInfo: { name: 'fake' }, capabilities: [] },
-    { protocolVersion: '2025-03-26', serverInfo: { name: 'fake' }, capabilities: {}, instructions: 'bad\ninstructions' },
-    { protocolVersion: '2025-03-26', serverInfo: { name: 'fake' }, capabilities: {}, extra: true },
+    { protocolVersion: '2024-11-05', capabilities: {} },
+    { protocolVersion: '2024-11-05', serverInfo: { name: '' }, capabilities: {} },
+    { protocolVersion: '2024-11-05', serverInfo: { name: 'bad\rname' }, capabilities: {} },
+    { protocolVersion: '2024-11-05', serverInfo: { name: 'fake', extra: true }, capabilities: {} },
+    { protocolVersion: '2024-11-05', serverInfo: { name: 'fake', version: '' }, capabilities: {} },
+    { protocolVersion: '2024-11-05', serverInfo: { name: 'fake', version: 'bad\nversion' }, capabilities: {} },
+    { protocolVersion: '2024-11-05', serverInfo: { name: 'fake' }, capabilities: null },
+    { protocolVersion: '2024-11-05', serverInfo: { name: 'fake' }, capabilities: [] },
+    { protocolVersion: '2024-11-05', serverInfo: { name: 'fake' }, capabilities: {}, instructions: 42 },
+    { protocolVersion: '2024-11-05', serverInfo: { name: 'fake' }, capabilities: {}, extra: true },
   ];
   for (const result of invalidResults) {
     const child = new FakeChild((line, fake) => {
@@ -304,7 +304,7 @@ test('times out startup and tool waits and kills once', async () => {
 
   const toolChild = new FakeChild((line, child) => {
     const request = parse(line);
-    if (request.method === 'initialize') child.respond({ jsonrpc: '2.0', id: request.id, result: { protocolVersion: '2025-03-26', serverInfo: { name: 'fake' }, capabilities: {} } });
+    if (request.method === 'initialize') child.respond({ jsonrpc: '2.0', id: request.id, result: { protocolVersion: '2024-11-05', serverInfo: { name: 'fake' }, capabilities: {} } });
   });
   const { session: toolSession } = await sessionFor(toolChild);
   await toolSession.initialize();
@@ -327,7 +327,7 @@ test('maps stream and child lifecycle failures before and after initialization',
     const after = new FakeChild((line, child) => {
       const request = parse(line);
       if (request.method === 'initialize') {
-        child.respond({ jsonrpc: '2.0', id: request.id, result: { protocolVersion: '2025-03-26', serverInfo: { name: 'fake' }, capabilities: {} } });
+        child.respond({ jsonrpc: '2.0', id: request.id, result: { protocolVersion: '2024-11-05', serverInfo: { name: 'fake' }, capabilities: {} } });
       }
     });
     const { session: afterSession } = await sessionFor(after);

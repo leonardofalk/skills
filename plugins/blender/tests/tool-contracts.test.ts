@@ -52,6 +52,27 @@ test('parses independent immutable tool definitions', () => {
   assert.equal(tools[0].name, 'get_objects_summary');
 });
 
+test('accepts official tool metadata without retaining it', () => {
+  const tools = parseToolListResult({
+    tools: [{
+      name: 'get_objects_summary',
+      description: 'Read the scene',
+      inputSchema: { type: 'object' },
+      outputSchema: { type: 'object', properties: { objects: { type: 'array' } } },
+      annotations: { readOnlyHint: true, destructiveHint: false },
+    }],
+  });
+
+  requireTools(tools, DOCTOR_REQUIRED_TOOLS);
+  assert.deepEqual(tools, [{
+    name: 'get_objects_summary',
+    description: 'Read the scene',
+    inputSchema: { type: 'object' },
+  }]);
+  assert.equal('outputSchema' in tools[0], false);
+  assert.equal('annotations' in tools[0], false);
+});
+
 test('rejects malformed tool lists without exposing values', () => {
   toolListError(null);
   toolListError([]);
@@ -64,6 +85,10 @@ test('rejects malformed tool lists without exposing values', () => {
   toolListError({ tools: [{ name: 'one', inputSchema: [] }] });
   toolListError({ tools: [{ name: 'one', inputSchema: null }] });
   toolListError({ tools: [{ name: 'one', inputSchema: 'private-payload' }] });
+  toolListError({ tools: [{ name: 'one', outputSchema: [] }] });
+  toolListError({ tools: [{ name: 'one', outputSchema: 'private-payload' }] });
+  toolListError({ tools: [{ name: 'one', annotations: null }] });
+  toolListError({ tools: [{ name: 'one', annotations: [] }] });
 });
 
 test('reports the first caller-ordered missing tool', () => {

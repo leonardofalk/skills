@@ -144,7 +144,7 @@ function validateInitializeResult(result: unknown): McpInitializeResultV1 {
     throw sessionError('initialize_failed');
   }
   const capabilities = plainRecord(root.capabilities);
-  if (capabilities === undefined || (Object.hasOwn(root, 'instructions') && !validText(root.instructions, true))) {
+  if (capabilities === undefined || (Object.hasOwn(root, 'instructions') && typeof root.instructions !== 'string')) {
     throw sessionError('initialize_failed');
   }
   return Object.freeze({
@@ -221,7 +221,7 @@ class StdioMcpSession implements McpSessionV1 {
     this.initializing = this.request(
       'initialize',
       {
-        protocolVersion: '2025-03-26',
+        protocolVersion: '2024-11-05',
         capabilities: {},
         clientInfo: { name: 'blender-plugin', version: '0.1.0' },
       },

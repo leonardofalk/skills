@@ -201,9 +201,9 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     fail();
     return;
   }
-  if (stage === 0 && request.method === 'initialize' && request.params?.protocolVersion === '2025-03-26') {
+  if (stage === 0 && request.method === 'initialize' && request.params?.protocolVersion === '2024-11-05') {
     stage = 1;
-    respond(request.id, { protocolVersion: '2025-03-26', serverInfo: { name: 'Integration Fake', version: '1.0.0' }, capabilities: {} });
+    respond(request.id, { protocolVersion: '2024-11-05', serverInfo: { name: 'Integration Fake', version: '1.0.0' }, capabilities: {} });
     return;
   }
   if (stage === 2 && request.method === 'tools/list' && request.params === undefined) {
