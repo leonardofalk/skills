@@ -34,7 +34,7 @@ Every future job requires explicit target height. The current diorama example is
 
 HexSha256 matches exactly /^[0-9a-f]{64}$/. AxisV1 is X, Y or Z. Bounds6 is exactly [minX, minY, minZ, maxX, maxY, maxZ], all finite, with each minimum no greater than its paired maximum.
 
-canonicalJson sorts object keys lexicographically, preserves array order and rejects non-finite numbers. FdmContractError has exactly name FdmContractError, one code from job_invalid, artifact_ref_invalid, snapshot_invalid, fingerprint_invalid, profile_mismatch, path_invalid or artifact_conflict, and an RFC 6901 JSON Pointer path beginning with / or the empty root string.
+parseBounds6 rejects every invalid shape, length, numeric, finite and ordering value with FdmContractError code job_invalid at the supplied JSON Pointer. canonicalJson sorts object keys lexicographically, preserves array order and rejects a non-finite value with FdmContractError code job_invalid at the first invalid value pointer. FdmContractError has exactly name FdmContractError, one code from job_invalid, artifact_ref_invalid, snapshot_invalid, fingerprint_invalid, profile_mismatch, path_invalid or artifact_conflict, and an RFC 6901 JSON Pointer path beginning with / or the empty root string.
 
 ### Printer and job
 

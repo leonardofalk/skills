@@ -2,7 +2,7 @@
 task: 1
 slug: core-error-and-commit-repair
 requires: []
-status: pending
+status: done
 files:
   - .newton/specs/2026-09-12-blender-fdm-contracts/000-overview.md
   - .newton/specs/2026-09-12-blender-fdm-contracts/001-core-job-and-k2-profile.md
