@@ -1,7 +1,7 @@
 ---
 plan: blender-fdm-contract-plan-repairs
 created: 2026-09-14
-status: in_progress
+status: done
 tasks: 3
 prerequisites:
   - 2026-09-08-blender-mcp-foundation

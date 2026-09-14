@@ -2,7 +2,7 @@
 task: 2
 slug: artifact-stage-ownership-repair
 requires: [1]
-status: pending
+status: done
 files:
   - .newton/specs/2026-09-12-blender-fdm-contracts/000-overview.md
   - .newton/specs/2026-09-12-blender-fdm-contracts/002-artifact-store-and-hash.md

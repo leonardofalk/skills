@@ -50,6 +50,7 @@ The public artifact API is exactly:
 artifactLocation(kind, jobFingerprint): { directory: string, manifest: string }
 createFdmJobArtifactRefV1(kind, binding): FdmJobArtifactRefV1
 parseFdmJobArtifactRefV1(value, binding): FdmJobArtifactRefV1
+Corrected publication model: beginArtifactStage(outputDirectory, kind, binding) creates the only acceptable new directory.next and returns StageHandleV1; publishArtifactStage(handle) publishes only that handle. Tests must separate successful begin/publish from external pre-existing-stage and pre-existing-final conflict cases; never require both conditions in one case.
 resolveArtifactPath(outputDirectory, reference): string
 publishArtifactStage(outputDirectory, kind, binding, stageDirectory): string
 ```
