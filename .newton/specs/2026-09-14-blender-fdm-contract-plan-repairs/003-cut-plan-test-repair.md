@@ -2,7 +2,7 @@
 task: 3
 slug: cut-plan-test-repair
 requires: [2]
-status: pending
+status: blocked
 files:
   - .newton/specs/2026-09-12-blender-fdm-contracts/004-cut-plan-contracts.md
 ---
