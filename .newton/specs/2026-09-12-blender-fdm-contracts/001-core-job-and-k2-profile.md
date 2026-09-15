@@ -2,7 +2,7 @@
 task: 001
 slug: core-job-and-k2-profile
 requires: []
-status: pending
+status: done
 model: gpt-5.6-sol
 effort: high
 files:
