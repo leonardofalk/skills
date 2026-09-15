@@ -1,6 +1,6 @@
 # Blender plugin
 
-This plugin provides two inspection skills for an existing official Blender
+This plugin provides inspection skills and deterministic Creality K2 FDM contract primitives for an existing official Blender
 MCP bridge.
 
 - `blender:setup` diagnoses a configured bridge with one live scene read.

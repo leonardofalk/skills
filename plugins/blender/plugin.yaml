@@ -1,6 +1,6 @@
 name: blender
-version: 0.1.0
-description: "Diagnose a configured Blender MCP bridge and capture read-only scene snapshots."
+version: 0.2.0
+description: "Diagnose a configured Blender MCP bridge, capture read-only scene snapshots, and provide deterministic Creality K2 FDM contracts."
 author:
   name: Leonardo
   email: leonardo.falk@hotmail.com
