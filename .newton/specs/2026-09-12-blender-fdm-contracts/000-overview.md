@@ -1,7 +1,7 @@
 ---
 plan: blender-fdm-contracts
 created: 2026-09-12
-status: ready
+status: in_progress
 tasks: 6
 prerequisites:
   - 2026-09-08-blender-mcp-foundation

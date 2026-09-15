@@ -2,7 +2,7 @@
 task: 2
 slug: artifact-store-and-hash
 requires: [1]
-status: pending
+status: done
 model: gpt-6-astra
 effort: high
 files:
