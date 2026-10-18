@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "team": "Example squad — replace during setup",
+  "locale": "pt-BR",
+  "repository": "example/service",
+  "githubHost": "github.com",
+  "requireCi": true,
+  "ciChecks": ["replace-with-observed-required-CI-check-name"],
+  "jira": {
+    "projectKey": "TEAM",
+    "baseUrl": "https://jira.example.com",
+    "tools": { "readIssue": "discover_actual_read_tool_during_setup" },
+    "states": { "ready": "observed-ready-status-id", "inProgress": "observed-development-status-id", "inReview": "observed-review-status-id", "done": "observed-done-status-id" }
+  },
+  "roles": { "product": "Actual product owner", "design": "Actual design owner", "engineering": "Actual engineering owner", "qa": "Actual quality owner" },
+  "gates": {
+    "ready": ["problem-understood", "acceptance-testable", "dependencies-understood"],
+    "review": ["acceptance-covered", "relevant-risks-reviewed"],
+    "done": ["human-review", "released", "outcome-verified"]
+  },
+  "checks": [{ "id": "test", "command": "npm", "args": ["test"] }]
+}

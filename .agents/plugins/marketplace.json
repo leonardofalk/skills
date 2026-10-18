@@ -5,6 +5,16 @@
   },
   "plugins": [
     {
+      "name": "sdlc",
+      "version": "0.1.0",
+      "description": "Independent squad copilot for Jira context, refinement, delivery through a GitHub PR, resumption, and learning.",
+      "author": { "name": "Leonardo", "email": "leonardo.falk@hotmail.com" },
+      "license": "UNLICENSED",
+      "source": { "source": "local", "path": "./plugins/sdlc" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_USE" },
+      "category": "Productivity"
+    },
+    {
       "name": "newton",
       "source": {
         "source": "local",

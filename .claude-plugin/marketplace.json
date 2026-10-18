@@ -8,6 +8,15 @@
   },
   "plugins": [
     {
+      "name": "sdlc",
+      "version": "0.1.0",
+      "description": "Independent squad copilot for Jira context, refinement, delivery through a GitHub PR, resumption, and learning.",
+      "author": { "name": "Leonardo", "email": "leonardo.falk@hotmail.com" },
+      "license": "UNLICENSED",
+      "category": "productivity",
+      "source": "./plugins/sdlc"
+    },
+    {
       "name": "newton",
       "description": "Planning framework: interview → fan-out plan writing → verification → delivery orchestration. Newton never writes implementation code; dispatched executors do. Includes a knowledge-retrieval MCP server (newton-knowledge) grounding brainstorm/plan in indexed repo code, docs, and prior plans.",
       "author": {
