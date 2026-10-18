@@ -1,0 +1,17 @@
+{
+  "name": "sdlc",
+  "version": "0.1.0",
+  "description": "Independent squad copilot for Jira context, refinement, delivery through a GitHub PR, resumption, and learning.",
+  "author": { "name": "Leonardo", "email": "leonardo.falk@hotmail.com" },
+  "license": "UNLICENSED",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "SDLC",
+    "shortDescription": "Contexto da squad, da demanda no Jira ao PR.",
+    "longDescription": "Apoia produto, design, QA e engenharia com refinamento, desenvolvimento até PR, consulta, retomada e aprendizado. Usa Jira MCP e GitHub CLI, preserva decisões humanas e não faz merge ou deploy.",
+    "developerName": "Leonardo",
+    "category": "Productivity",
+    "capabilities": ["Interactive", "Write"],
+    "defaultPrompt": ["Configure o SDLC para nossa squad.", "Refine esta demanda do Jira.", "Desenvolva esta demanda até o PR."]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "sdlc",
+  "version": "0.1.0",
+  "description": "Independent squad copilot for Jira context, refinement, delivery through a GitHub PR, resumption, and learning.",
+  "author": { "name": "Leonardo", "email": "leonardo.falk@hotmail.com" },
+  "license": "UNLICENSED"
+}

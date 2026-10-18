@@ -2,6 +2,10 @@
 
 > Leonardo Falk's personal agent plugins marketplace.
 
+The independent [SDLC plugin](plugins/sdlc/README.md) supports a squad's Jira
+demand lifecycle through a GitHub PR, with refinement, shared context, resumption,
+and learning. It uses Jira MCP and GitHub CLI without depending on other plugins.
+
 ## Project Structure
 
 ```
